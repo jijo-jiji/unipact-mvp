@@ -321,7 +321,7 @@ const CampusActivity = () => {
     <CampusPage
       eyebrow={a ? a.club_detail.name : 'Activity'}
       title={a?.title || 'Activity'}
-      intro={a && <span className="inline-flex flex-wrap items-center gap-2"><StatusPill status={a.status} label={a.status_label} />{a.approval_number && <span>Approval no. {a.approval_number}</span>}{a.approval_id && ['PENDING', 'REJECTED', 'WITHDRAWN'].includes(a.status) && <Link to={`/campus/approvals?${a.me?.can_manage ? 'mine=1&' : ''}open=${a.approval_id}`} className="text-[#00729F] font-semibold">See the approval trail</Link>}</span>}
+      intro={a && <span className="inline-flex flex-wrap items-center gap-2"><StatusPill status={a.status} label={a.status_label} />{a.approval_number && <span>Approval no. {a.approval_number}</span>}{a.approval_id && <Link to={`/campus/approvals?${a.me?.can_manage ? 'mine=1&' : ''}open=${a.approval_id}`} className="text-[#00729F] font-semibold">See the approval trail</Link>}</span>}
       back={a ? { to: `/campus/clubs/${a.club_detail.id}?tab=activities`, label: a.club_detail.name } : { to: '/campus', label: 'Campus' }}
       actions={actions}
     >

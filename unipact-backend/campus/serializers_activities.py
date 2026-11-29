@@ -55,8 +55,17 @@ class ActivitySerializer(serializers.ModelSerializer):
         return needs_dean(activity)
 
     def get_approval_id(self, activity):
+        """The approval request behind the activity, for the "See the approval trail" link: only for people who
+        can open it (the proposer, the signers and campus oversight), whatever the activity's status. Left out of
+        lists, where nothing links to it, to save the per-step permission checks."""
+        if isinstance(self.parent, serializers.ListSerializer):
+            return None
+        from .views_clubs import can_see_request  # views import this module
         approval = getattr(activity, 'approval', None)
-        return approval.pk if approval else None
+        request = self.context.get('request')
+        if approval and request and can_see_request(request.user, approval):
+            return approval.pk
+        return None
 
     def get_attendance_count(self, activity):
         return activity.attendance.count()

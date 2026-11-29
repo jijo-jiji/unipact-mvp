@@ -209,6 +209,18 @@ class PublishedActivityTests(ActivityTestBase):
         self.activity.refresh_from_db()
         return self.activity
 
+    def test_approval_trail_link_stays_after_approval_for_those_who_can_open_it(self):
+        approval_id = self.activity.approval.pk
+        for user in (self.president, self.signers['advisor'], self.signers['dd']):
+            data = self.as_user(user).get(self.url('campus_activity')).data
+            self.assertEqual(data['approval_id'], approval_id)
+            self.assertEqual(self.as_user(user).get(reverse('campus_approval', args=[approval_id])).status_code, 200)
+        self.publish()
+        self.assertEqual(self.as_user(self.president).get(self.url('campus_activity')).data['approval_id'], approval_id)
+        # A student outside the chain sees the published activity, but no link to a trail they can't open
+        self.assertIsNone(self.as_user(self.outsider).get(self.url('campus_activity')).data['approval_id'])
+        self.assertEqual(self.as_user(self.outsider).get(reverse('campus_approval', args=[approval_id])).status_code, 403)
+
     def test_publishing_then_qr_check_in(self):
         self.assertEqual(self.as_user(self.member).post(self.url('campus_activity_publish')).status_code, 403)
         activity = self.publish()
