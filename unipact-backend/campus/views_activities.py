@@ -16,7 +16,7 @@ from campaigns.workdays import MALAYSIA
 from users.models import SystemLog, User
 from users.utils import log_event
 
-from . import approvals, emails
+from . import approvals, emails, saf_paper
 from .activities import chain_for, new_checkin_code, render_saf_pdf
 from .points import award_activity
 from .clubs import ADVISOR_ROLES, MEMBERSHIP_ROLES
@@ -171,6 +171,34 @@ class ActivityCancelView(APIView):
         log_event(SystemLog.Category.GROWTH, SystemLog.Level.INFO,
                   f'Activity cancelled: {activity.title} by {request.user.email}')
         return Response(with_me(ActivitySerializer(activity, context={'request': request}).data, request.user, activity))
+
+
+class ActivityPaperPreviewView(APIView):
+    """POST the proposal form: the committee sees the filled proposal paper (SAF 2026 layout) before sending it.
+    Checked like a real submission, but nothing is saved."""
+    permission_classes = CAMPUS
+
+    def post(self, request, pk):
+        club = get_club(pk)
+        require(request.user, Action.MANAGE_CLUB, club)
+        if club.parent is None or club.parent.kind != OrgUnit.Kind.SECTION or club.campus is None:
+            raise exceptions.ValidationError({'detail': 'This club is not placed under a section yet.'})
+        serializer = ActivitySerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = {k: v for k, v in serializer.validated_data.items() if k != 'document'}
+        return Response(saf_paper.paper(Activity(club=club, created_by=request.user, **data)))
+
+
+class ActivityPaperView(APIView):
+    """The proposal paper with the online sign-off filled in, for the page preview (the PDF prints the same)."""
+    permission_classes = CAMPUS
+
+    def get(self, request, pk):
+        activity = get_activity(pk)
+        if not (can(request.user, Action.VIEW_CLUB, activity.club)
+                or can_see_request(request.user, getattr(activity, 'approval', None))):
+            raise exceptions.NotFound()
+        return Response(saf_paper.paper(activity))
 
 
 class ActivitySafPdfView(APIView):

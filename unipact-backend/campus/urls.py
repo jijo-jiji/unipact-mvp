@@ -53,10 +53,12 @@ from . import views_activities as a  # noqa: E402
 
 urlpatterns += [
     path('clubs/<int:pk>/activities/', a.ClubActivityListView.as_view(), name='campus_club_activities'),
+    path('clubs/<int:pk>/activities/preview/', a.ActivityPaperPreviewView.as_view(), name='campus_activity_preview'),
     path('activities/', a.ActivityListView.as_view(), name='campus_activities'),
     path('activities/<int:pk>/', a.ActivityDetailView.as_view(), name='campus_activity'),
     path('activities/<int:pk>/publish/', a.ActivityPublishView.as_view(), name='campus_activity_publish'),
     path('activities/<int:pk>/cancel/', a.ActivityCancelView.as_view(), name='campus_activity_cancel'),
+    path('activities/<int:pk>/paper/', a.ActivityPaperView.as_view(), name='campus_activity_paper'),
     path('activities/<int:pk>/saf.pdf', a.ActivitySafPdfView.as_view(), name='campus_activity_pdf'),
     path('activities/<int:pk>/checkin/', a.CheckinControlView.as_view(), name='campus_activity_checkin'),
     path('activities/<int:pk>/attendance/', a.AttendanceListView.as_view(), name='campus_attendance'),

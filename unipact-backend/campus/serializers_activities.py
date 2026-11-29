@@ -95,7 +95,7 @@ class ActivitySerializer(serializers.ModelSerializer):
     def validate_extra(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError('Send the additional details as an object.')
-        allowed = ('logistics', 'vehicle', 'sponsor', 'person_in_charge', 'participants')
+        allowed = ('logistics', 'vehicle', 'sponsor', 'person_in_charge', 'participants', 'conclusion')
         return {k: str(v)[:1000] for k, v in value.items() if k in allowed and v}
 
     def validate(self, attrs):

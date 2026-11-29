@@ -5,6 +5,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../utils/format';
+import SafPaper from '../components/campus/SafPaper';
 import { usePageTitle } from '../hooks/usePageTitle';
 import {
   ACTIVITY_LEVELS, CLUB_TYPES, Card, CampusPage, DNA_CATEGORIES, Empty, ErrorNote, Loading, MERIT_ELEMENTS,
@@ -24,7 +25,44 @@ const Row = ({ label, children }) => (children || children === 0 ? (
   </div>
 ) : null);
 
-const Target = ({ target }) => {
+// An activity proposal: the filled SAF 2026 paper (as signers know it), or the same details as a list
+const ActivityTarget = ({ target, version }) => {
+  const [view, setView] = useState('paper');
+  const { data: paper, error } = useLoad(`/campus/activities/${target.id}/paper/?v=${version}`);
+  const rm = (n) => `RM ${Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+          <Link to={`/campus/activities/${target.id}`} className="btn-secondary btn-sm">Open the activity</Link>
+          <button type="button" className="btn-secondary btn-sm" onClick={async () => {
+            const res = await api.get(`/campus/activities/${target.id}/saf.pdf`, { responseType: 'blob' });
+            window.open(URL.createObjectURL(res.data), '_blank', 'noopener');
+          }}>SAF form (PDF)</button>
+        </div>
+      <Tabs tabs={[['paper', 'Proposal paper'], ['details', 'Details']]} value={view} onChange={setView} label="Proposal view" />
+      {view === 'paper' && (error ? <ErrorNote>{error}</ErrorNote> : paper ? <SafPaper paper={paper} /> : <Loading />)}
+      {view === 'details' && (
+      <dl className="divide-y divide-[rgba(10,23,72,0.06)]">
+          <Row label="Club">{target.club_detail?.name}</Row>
+          <Row label="Programme">{target.title}</Row>
+          <Row label="When">{`${formatDate(target.starts_at)} to ${formatDate(target.ends_at)}`}</Row>
+          <Row label="Venue">{`${target.venue}${target.on_campus ? '' : ' (off campus)'}`}</Row>
+          <Row label="Background">{target.background}</Row>
+          <Row label="Objectives">{target.objectives?.map((o, i) => `${i + 1}. ${o}`).join('\n')}</Row>
+          <Row label="Level">{labelOf(ACTIVITY_LEVELS, target.activity_level)}</Row>
+          <Row label="UniKL DNA category">{labelOf(DNA_CATEGORIES, target.dna_category)}</Row>
+          <Row label="S.P.I.C.E.S">{target.merit_elements?.map((m) => labelOf(MERIT_ELEMENTS, m)).join(', ')}</Row>
+          <Row label="Expected participants">{target.expected_participants}</Row>
+          <Row label="Budget">{Number(target.total_budget) > 0 ? `${target.budget_items.map((b) => `${b.item}: ${rm(Number(b.price) * Number(b.quantity))}`).join('\n')}\nTotal: ${rm(target.total_budget)}` : 'No budget'}</Row>
+          <Row label="Funding">{Number(target.total_budget) > 0 ? `SAF ${rm(target.funding_saf)} · UniKL ${rm(target.funding_campus)} · Others ${rm(target.funding_other)}` : null}</Row>
+          <Row label="Justification">{target.justification}</Row>
+        </dl>
+      )}
+    </div>
+  );
+};
+
+const Target = ({ target, version }) => {
   if (!target) return null;
   if (target.type === 'club_proposal') {
     return (
@@ -64,35 +102,7 @@ const Target = ({ target }) => {
       </dl>
     );
   }
-  if (target.type === 'activity') {
-    const rm = (n) => `RM ${Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    return (
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/campus/activities/${target.id}`} className="btn-secondary btn-sm">Open the activity</Link>
-          <button type="button" className="btn-secondary btn-sm" onClick={async () => {
-            const res = await api.get(`/campus/activities/${target.id}/saf.pdf`, { responseType: 'blob' });
-            window.open(URL.createObjectURL(res.data), '_blank', 'noopener');
-          }}>SAF form (PDF)</button>
-        </div>
-        <dl className="divide-y divide-[rgba(10,23,72,0.06)]">
-          <Row label="Club">{target.club_detail?.name}</Row>
-          <Row label="Programme">{target.title}</Row>
-          <Row label="When">{`${formatDate(target.starts_at)} to ${formatDate(target.ends_at)}`}</Row>
-          <Row label="Venue">{`${target.venue}${target.on_campus ? '' : ' (off campus)'}`}</Row>
-          <Row label="Background">{target.background}</Row>
-          <Row label="Objectives">{target.objectives?.map((o, i) => `${i + 1}. ${o}`).join('\n')}</Row>
-          <Row label="Level">{labelOf(ACTIVITY_LEVELS, target.activity_level)}</Row>
-          <Row label="UniKL DNA category">{labelOf(DNA_CATEGORIES, target.dna_category)}</Row>
-          <Row label="S.P.I.C.E.S">{target.merit_elements?.map((m) => labelOf(MERIT_ELEMENTS, m)).join(', ')}</Row>
-          <Row label="Expected participants">{target.expected_participants}</Row>
-          <Row label="Budget">{Number(target.total_budget) > 0 ? `${target.budget_items.map((b) => `${b.item}: ${rm(Number(b.price) * Number(b.quantity))}`).join('\n')}\nTotal: ${rm(target.total_budget)}` : 'No budget'}</Row>
-          <Row label="Funding">{Number(target.total_budget) > 0 ? `SAF ${rm(target.funding_saf)} · UniKL ${rm(target.funding_campus)} · Others ${rm(target.funding_other)}` : null}</Row>
-          <Row label="Justification">{target.justification}</Row>
-        </dl>
-      </div>
-    );
-  }
+  if (target.type === 'activity') return <ActivityTarget target={target} version={version} />;
   return (
     <dl className="divide-y divide-[rgba(10,23,72,0.06)]">
       <Row label="Title">{target.title}</Row>
@@ -170,8 +180,8 @@ const Detail = ({ id, onChanged }) => {
       )}
 
       <div>
-        <h3 className="font-heading font-bold text-lg mb-1">Details</h3>
-        <Target target={data.target} />
+        <h3 className="font-heading font-bold text-lg mb-1">{data.target?.type === 'activity' ? 'The proposal' : 'Details'}</h3>
+        <Target target={data.target} version={data.steps.filter((x) => x.decided_at).length} />
       </div>
     </div>
   );

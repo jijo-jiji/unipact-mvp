@@ -13,8 +13,6 @@ The chain follows the signature boxes on "Template Proposal SAF 2026" (docs/club
 """
 import secrets
 from decimal import Decimal
-from io import BytesIO
-from xml.sax.saxutils import escape
 
 from django.db import transaction
 from django.db.models import Max
@@ -22,7 +20,6 @@ from django.utils import timezone
 
 from campaigns.workdays import MALAYSIA
 
-from . import ghocs
 from .models import ActivityPolicy, CampusClub, OrgUnit
 from .models import CampusRole as R
 
@@ -101,112 +98,6 @@ def money(value):
 
 
 def render_saf_pdf(activity):
-    """The filled "Request for Deputy Dean's / Dean's approval" form, with the online sign-off trail in place of
-    the signature boxes. Staff can print it for their files (and for i-STAR during the pilot)."""
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    navy, muted, line = colors.HexColor('#0B1E63'), colors.HexColor('#5B6478'), colors.HexColor('#C9CEDB')
-    body = ParagraphStyle('body', fontName='Helvetica', fontSize=9.5, leading=13, textColor=colors.HexColor('#0A1748'))
-    small = ParagraphStyle('small', parent=body, fontSize=8.5, leading=11, textColor=muted)
-    label = ParagraphStyle('label', parent=small, fontName='Helvetica-Bold')
-    strong = ParagraphStyle('strong', parent=body, fontName='Helvetica-Bold')
-    title = ParagraphStyle('title', parent=body, fontName='Helvetica-Bold', fontSize=14, leading=18, textColor=navy)
-    section = ParagraphStyle('section', parent=body, fontName='Helvetica-Bold', fontSize=10.5, leading=14,
-                             textColor=navy, spaceBefore=8, spaceAfter=3)
-
-    def p(text, style=body):
-        return Paragraph(escape(str(text or '-')).replace('\n', '<br/>'), style)
-
-    club, campus = activity.club, activity.club.campus
-    dean = needs_dean(activity)
-    width = A4[0] - 36 * mm
-    start, end = timezone.localtime(timezone=MALAYSIA, value=activity.starts_at), timezone.localtime(timezone=MALAYSIA, value=activity.ends_at)
-    when = start.strftime('%d %b %Y, %I:%M %p') + (f' to {end:%I:%M %p}' if start.date() == end.date()
-                                                     else f' to {end:%d %b %Y, %I:%M %p}')
-
-    def grid(rows, widths, header=False):
-        table = Table(rows, colWidths=widths)
-        style = [('GRID', (0, 0), (-1, -1), 0.5, line), ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                 ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]
-        if header:
-            style.append(('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#EEF1F8')))
-        table.setStyle(TableStyle(style))
-        return table
-
-    category = [['SECTOR PROPOSER', club.sector or '-'],
-                ['BUDGET', 'Above RM 5K' if activity.total_budget > 5000 else 'Below RM 5K'],
-                ['SAF (Student Activity Fund)', 'With SAF' if activity.with_saf else 'Without SAF'],
-                ['APPROVAL NO.', activity.approval_number or 'Given on approval']]
-    story = [
-        p(campus.name if campus else '', small),
-        p("REQUEST FOR DEAN / HEAD OF CAMPUS APPROVAL" if dean else "REQUEST FOR DEPUTY DEAN'S APPROVAL", title),
-        Spacer(1, 3 * mm),
-        grid([[p(k, label), p(v)] for k, v in category], [55 * mm, width - 55 * mm]),
-        Spacer(1, 3 * mm),
-        grid([[p('TO', label), p('Dean / Head of Campus' if dean else 'Deputy Dean (Student Development & Campus Lifestyle)')],
-              [p('FROM', label), p(club.name)],
-              [p('DATE', label), p(timezone.localtime(timezone=MALAYSIA, value=activity.created_at).strftime('%d %b %Y'))],
-              [p('SUBJECT', label), p(f'Proposal: {activity.title}')]], [30 * mm, width - 30 * mm]),
-        p('Introduction', section),
-        p(f'This paper seeks the approval of the {campus.name if campus else "campus"} management '
-          f'{"to provide a budget " if has_budget(activity) else ""}for {activity.title}, to be held on '
-          f'{start:%d %b %Y} at {activity.venue}.'),
-        p('Background', section), p(activity.background),
-        p('Objectives', section),
-        p('\n'.join(f'{i}. {o}' for i, o in enumerate(activity.objectives or [], start=1))),
-        p('Program overview', section),
-        grid([[p('Name of program', label), p(activity.title)], [p('Date and time', label), p(when)],
-              [p('Venue', label), p(f'{activity.venue}{"" if activity.on_campus else " (off campus)"}')],
-              [p('Level', label), p(ghocs.ActivityLevel(activity.activity_level).label
-                                     if activity.activity_level in ghocs.ActivityLevel.values else '-')],
-              [p('UniKL DNA category', label), p(ghocs.DnaCategory(activity.dna_category).label
-                                                  if activity.dna_category in ghocs.DnaCategory.values else '-')],
-              [p('S.P.I.C.E.S', label), p(', '.join(ghocs.MeritElement(m).label for m in activity.merit_elements
-                                                     if m in ghocs.MeritElement.values))],
-              [p('Expected participants', label), p(activity.expected_participants)]],
-             [45 * mm, width - 45 * mm]),
-        p('Justification', section), p(activity.justification),
-    ]
-    if has_budget(activity):
-        rows = [[p('No', label), p('Item', label), p('Price', label), p('Qty', label), p('Total (RM)', label)]]
-        for i, row in enumerate(activity.budget_items or [], start=1):
-            price, qty = Decimal(str(row.get('price') or 0)), Decimal(str(row.get('quantity') or 1))
-            rows.append([p(i), p(row.get('item')), p(money(price)), p(f'{qty.normalize():f}'), p(money(price * qty))])
-        rows.append(['', p('Total', strong), '', '', p(money(activity.total_budget), strong)])
-        story += [p('Financial implication', section),
-                  grid(rows, [10 * mm, width - 92 * mm, 28 * mm, 16 * mm, 38 * mm], header=True), Spacer(1, 2 * mm),
-                  grid([[p('Budget from', label), p('Student Activity Fund', label), p('UniKL', label),
-                         p('Others', label), p('Total', label)],
-                        [p(''), p(money(activity.funding_saf)), p(money(activity.funding_campus)),
-                         p(money(activity.funding_other)), p(money(activity.total_funding), strong)]],
-                       [30 * mm, (width - 30 * mm) / 4] + [(width - 30 * mm) / 4] * 3, header=True)]
-
-    trail = [[p('Step', label), p('Decision', label), p('By', label), p('Date', label)]]
-    approval = getattr(activity, 'approval', None)
-    if approval:
-        for step in approval.steps.select_related('decided_by').order_by('order'):
-            who = step.decided_by
-            name = ''
-            if who:
-                profile = getattr(who, 'staff_profile', None) or getattr(who, 'student_profile', None)
-                name = getattr(profile, 'full_name', '') or who.email
-            trail.append([p(f'{step.order}. {step.label}'), p(step.get_decision_display()), p(name or '-'),
-                          p(timezone.localtime(timezone=MALAYSIA, value=step.decided_at).strftime('%d %b %Y') if step.decided_at else '-')])
-    creator = activity.created_by
-    creator_name = getattr(getattr(creator, 'student_profile', None), 'full_name', '') if creator else ''
-    story += [p('Prepared by', section), p(f'{creator_name or (creator.email if creator else "-")}, {club.name}'),
-              p('Sign-off (recorded on UniPact Campus)', section),
-              grid(trail, [width - 108 * mm, 28 * mm, 50 * mm, 30 * mm], header=True),
-              Spacer(1, 3 * mm),
-              p('Each decision above was made by the named person signed in to UniPact Campus, which keeps the '
-                'record with the time and any comment.', small)]
-
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
-                            bottomMargin=16 * mm, title=f'Proposal - {activity.title}', author=club.name)
-    doc.build(story)
-    return buffer.getvalue()
+    """The filled proposal paper in MIIT's SAF 2026 layout, with the online sign-off in the signature boxes."""
+    from .saf_paper import render_pdf
+    return render_pdf(activity)

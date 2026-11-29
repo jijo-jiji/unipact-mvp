@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { CalendarDays, Download, EyeOff, Maximize2, MapPin, RefreshCw, Users, X } from 'lucide-react';
 import api from '../api/client';
+import SafPaper from '../components/campus/SafPaper';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -286,6 +287,14 @@ const Report = ({ a, onChanged }) => {
 };
 
 // --- Page ----------------------------------------------------------------------------------------------------
+// The SAF 2026 proposal paper with the signatures so far (the PDF prints the same)
+const Paper = ({ a }) => {
+  const { data, error } = useLoad(`/campus/activities/${a.id}/paper/`);
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!data) return <Loading />;
+  return <SafPaper paper={data} />;
+};
+
 const CampusActivity = () => {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -296,6 +305,7 @@ const CampusActivity = () => {
 
   const live = a && ['PUBLISHED', 'COMPLETED'].includes(a.status);
   const tabs = [['details', 'Details']];
+  if (a?.approval_id || a?.me?.can_manage) tabs.push(['paper', 'Proposal paper']);
   if (a?.me?.can_manage && live) tabs.push(['checkin', 'Check-in']);
   if (a?.me?.can_discuss && live) tabs.push(['discussion', 'Discussion']);
   if (live && (a?.me?.can_manage || a?.me?.can_review_report)) tabs.push(['report', 'Report']);
@@ -331,6 +341,7 @@ const CampusActivity = () => {
         <>
           {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={(k) => setParams(k === 'details' ? {} : { tab: k })} label="Activity sections" />}
           {tab === 'details' && <Details a={a} />}
+          {tab === 'paper' && <Paper a={a} />}
           {tab === 'checkin' && <CheckIn a={a} onChanged={reload} />}
           {tab === 'discussion' && <Discussion a={a} />}
           {tab === 'report' && <Report a={a} onChanged={reload} />}

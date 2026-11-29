@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Send, Trash2 } from 'lucide-react';
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../utils/format';
@@ -8,6 +8,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import {
   ACTIVITY_LEVELS, Card, CampusPage, ChoiceChips, DNA_CATEGORIES, ErrorNote, Field, Loading, MERIT_ELEMENTS, useLoad,
 } from '../components/campus/CampusUI';
+import SafPaper from '../components/campus/SafPaper';
 
 const rm = (n) => `RM ${Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -32,8 +33,9 @@ const CampusProposeActivity = () => {
     title: '', background: '', objectives: ['', ''], activity_level: 'CAMPUS', dna_category: '', merit_elements: [],
     venue: '', on_campus: true, date: '', start_time: '', end_date: '', end_time: '', expected_participants: '',
     justification: '', budget_items: [{ item: '', price: '', quantity: 1 }], funding_saf: '', funding_campus: '',
-    funding_other: '', logistics: '', vehicle: '', sponsor: '', person_in_charge: '',
+    funding_other: '', logistics: '', vehicle: '', sponsor: '', person_in_charge: '', conclusion: '',
   });
+  const [paper, setPaper] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -42,25 +44,42 @@ const CampusProposeActivity = () => {
   const funding = (Number(form.funding_saf) || 0) + (Number(form.funding_campus) || 0) + (Number(form.funding_other) || 0);
   const balanced = Math.abs(total - funding) < 0.005;
 
-  const submit = async (e) => {
+  const payload = () => {
+    const starts = new Date(`${form.date}T${form.start_time}`);
+    const ends = new Date(`${form.end_date || form.date}T${form.end_time}`);
+    return {
+      title: form.title, background: form.background,
+      objectives: form.objectives.map((o) => o.trim()).filter(Boolean),
+      activity_level: form.activity_level, dna_category: form.dna_category, merit_elements: form.merit_elements,
+      venue: form.venue, on_campus: form.on_campus, starts_at: starts.toISOString(), ends_at: ends.toISOString(),
+      expected_participants: form.expected_participants || null, justification: form.justification,
+      budget_items: form.budget_items.filter((r) => r.item.trim()).map((r) => ({ item: r.item, price: r.price || '0', quantity: r.quantity || 1 })),
+      funding_saf: form.funding_saf || '0', funding_campus: form.funding_campus || '0', funding_other: form.funding_other || '0',
+      extra: { logistics: form.logistics, vehicle: form.vehicle, sponsor: form.sponsor, person_in_charge: form.person_in_charge, conclusion: form.conclusion },
+    };
+  };
+
+  // Step 1: check the form and show the filled proposal paper. Step 2: send it.
+  const review = async (e) => {
     e.preventDefault();
     setError('');
     if (!form.merit_elements.length) { setError('Choose at least one S.P.I.C.E.S element.'); return; }
     if (total > 0 && !balanced) { setError(`The funding (${rm(funding)}) must add up to the budget total (${rm(total)}).`); return; }
-    const starts = new Date(`${form.date}T${form.start_time}`);
-    const ends = new Date(`${form.end_date || form.date}T${form.end_time}`);
     setSaving(true);
     try {
-      const res = await api.post(`/campus/clubs/${id}/activities/`, {
-        title: form.title, background: form.background,
-        objectives: form.objectives.map((o) => o.trim()).filter(Boolean),
-        activity_level: form.activity_level, dna_category: form.dna_category, merit_elements: form.merit_elements,
-        venue: form.venue, on_campus: form.on_campus, starts_at: starts.toISOString(), ends_at: ends.toISOString(),
-        expected_participants: form.expected_participants || null, justification: form.justification,
-        budget_items: form.budget_items.filter((r) => r.item.trim()).map((r) => ({ item: r.item, price: r.price || '0', quantity: r.quantity || 1 })),
-        funding_saf: form.funding_saf || '0', funding_campus: form.funding_campus || '0', funding_other: form.funding_other || '0',
-        extra: { logistics: form.logistics, vehicle: form.vehicle, sponsor: form.sponsor, person_in_charge: form.person_in_charge },
-      });
+      const res = await api.post(`/campus/clubs/${id}/activities/preview/`, payload());
+      setPaper(res.data);
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      setError(firstError(err?.response?.data) || getErrorMessage(err, "We couldn't prepare the proposal paper."));
+    } finally { setSaving(false); }
+  };
+
+  const send = async () => {
+    setError('');
+    setSaving(true);
+    try {
+      const res = await api.post(`/campus/clubs/${id}/activities/`, payload());
       showToast('Proposal sent for approval.', 'success');
       navigate(`/campus/activities/${res.data.id}`);
     } catch (err) {
@@ -80,8 +99,22 @@ const CampusProposeActivity = () => {
       {loading && !club && <Loading />}
       <ErrorNote>{loadError}</ErrorNote>
       {club && !club.me?.can_manage && <ErrorNote>Only the committee and advisors of {club.name} can propose activities.</ErrorNote>}
-      {club?.me?.can_manage && (
-        <form onSubmit={submit} className="space-y-6">
+      {club?.me?.can_manage && paper && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-[#00AEEF]/40 bg-[#00AEEF]/5 px-4 py-3 text-sm">
+            <p className="font-semibold">Check your proposal paper</p>
+            <p className="text-[#5B6478]">This is the SAF 2026 paper your signers will see. Each box fills in as they sign online.</p>
+          </div>
+          <SafPaper paper={paper} />
+          <ErrorNote>{error}</ErrorNote>
+          <div className="flex flex-wrap gap-3 sticky bottom-3">
+            <button type="button" className="btn-secondary" onClick={() => { setPaper(null); setError(''); }}><ArrowLeft size={16} aria-hidden="true" /> Back to edit</button>
+            <button type="button" className="btn-primary" disabled={saving} onClick={send}><Send size={16} aria-hidden="true" /> {saving ? 'Sending…' : 'Send for approval'}</button>
+          </div>
+        </div>
+      )}
+      {club?.me?.can_manage && !paper && (
+        <form onSubmit={review} className="space-y-6">
           <Card className="space-y-4">
             <h2 className="font-heading font-bold text-xl">1. The programme</h2>
             <Field label="Name of the programme" htmlFor="title"><input id="title" className="input" required maxLength={255} value={form.title} onChange={set('title')} /></Field>
@@ -101,6 +134,9 @@ const CampusProposeActivity = () => {
             </Field>
             <Field label="Justification" hint="Why this programme matters." htmlFor="justification">
               <textarea id="justification" className="input min-h-[80px]" value={form.justification} onChange={set('justification')} />
+            </Field>
+            <Field label="Conclusion" hint="The closing paragraph of the paper." htmlFor="conclusion">
+              <textarea id="conclusion" className="input min-h-[70px]" value={form.conclusion} onChange={set('conclusion')} />
             </Field>
           </Card>
 
@@ -180,7 +216,7 @@ const CampusProposeActivity = () => {
           </Card>
 
           <ErrorNote>{error}</ErrorNote>
-          <button className="btn-primary" type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send for approval'}</button>
+          <button className="btn-primary" type="submit" disabled={saving}>{saving ? 'Preparing…' : 'Preview proposal paper'}</button>
         </form>
       )}
     </CampusPage>

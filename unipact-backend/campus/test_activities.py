@@ -78,7 +78,7 @@ class ActivityTestBase(MiitTreeMixin, APITestCase):
                   R.SECTION_EXECUTIVE: self.signers['executive'], R.SRC_PRESIDENT: self.src_president,
                   R.HEAD_OF_SECTION: self.signers['head'], R.HEAD_FINANCE: self.signers['finance'],
                   R.DEPUTY_DEAN: self.signers['dd'], R.DEAN: self.signers['dean']}
-        for step in request.steps.order_by('order'):
+        for step in request.steps.filter(decision='PENDING').order_by('order'):
             res = self.sign(people[step.roles[0]], approval_id)
             self.assertEqual(res.status_code, status.HTTP_200_OK, (step.label, res.data))
         return Activity.objects.get(approval__pk=approval_id)
@@ -195,6 +195,87 @@ class ProposalRuleTests(ActivityTestBase):
         self.assertTrue(pdf.content.startswith(b'%PDF'))
         self.assertEqual(self.as_user(self.outsider).get(reverse('campus_activity_pdf', args=[res.data['id']]))
                          .status_code, status.HTTP_404_NOT_FOUND)
+
+
+class ProposalPaperTests(ActivityTestBase):
+    """The proposal paper in the SAF 2026 layout: previewed before sending, then filled in as people sign."""
+
+    def preview(self, user=None, **overrides):
+        return self.as_user(user or self.president).post(
+            reverse('campus_activity_preview', args=[self.robotics.pk]), self.body(**overrides), format='json')
+
+    def boxes(self, data):
+        return {box['heading']: box for pair in data['signatures'] for box in pair}
+
+    def test_preview_before_sending_saves_nothing_and_follows_the_template(self):
+        res = self.preview(extra={'conclusion': 'We hope for your kind approval.', 'person_in_charge': 'Akif'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(Activity.objects.count(), 0)
+        data = res.data
+        self.assertEqual(data['heading'], "REQUEST FOR DEPUTY DEAN'S APPROVAL")
+        self.assertEqual(dict(data['memo'])['TO'], 'DEPUTY DEAN (SDCL)')
+        self.assertEqual(dict(data['memo'])['SUBJECT'], 'PROPOSAL FOR ARDUINO WORKSHOP')
+        self.assertEqual(data['matrix'], {'sector': 'SD', 'with_saf': True, 'above_threshold': False})
+        self.assertEqual(data['running_title'], 'PROJECT PROPOSAL – ARDUINO WORKSHOP')
+        self.assertEqual([k for k, _ in data['overview']], ['Name of Program', 'Date', 'Time', 'Venue'])
+        self.assertEqual(data['budget']['total'], 'RM 1,000.00')
+        self.assertEqual(data['conclusion'], 'We hope for your kind approval.')
+        boxes = self.boxes(data)
+        self.assertEqual(boxes['Prepared by:']['name'], 'HAKIM PRESIDENT')
+        self.assertEqual(boxes['Prepared by:']['position'], 'President')
+        self.assertEqual(boxes['Acknowledged by:']['position'], 'Exco Academic & Spiritual')
+        self.assertEqual(boxes['Supported by:']['name'], 'ADVISOR')  # the one advisor of the club
+        self.assertTrue(all(b['state'] == 'pending' for h, b in boxes.items() if h != 'Prepared by:'))
+        self.assertEqual([d['heading'] for d in data['decisions']],
+                         ['HEAD OF MANAGEMENT AND FINANCE ENDORSEMENT', "DEPUTY DEAN'S APPROVAL"])
+        # The same checks as sending it
+        self.assertEqual(self.preview(funding_saf='1.00').status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.preview(self.member).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_above_rm5k_the_paper_goes_to_the_dean(self):
+        data = self.preview(budget_items=[{'item': 'Sound system', 'price': '6000.00', 'quantity': 1}],
+                            funding_saf='3000.00', funding_campus='3000.00').data
+        self.assertEqual(data['heading'], 'REQUEST FOR DEAN / HEAD OF CAMPUS APPROVAL')
+        self.assertEqual(dict(data['memo'])['TO'], 'DEAN / HEAD OF CAMPUS')
+        self.assertTrue(data['matrix']['above_threshold'])
+        self.assertEqual([d['heading'] for d in data['decisions']][-2:],
+                         ["DEPUTY DEAN'S RECOMMENDATION", "DEAN'S APPROVAL"])
+        self.assertEqual(data['decisions'][-2]['options'], ['Recommend', 'Not Recommend'])
+
+    def test_steps_a_campus_leaves_out_print_as_not_required(self):
+        ActivityPolicy.objects.update_or_create(campus=self.miit, defaults={'src_steps': False})
+        boxes = self.boxes(self.preview().data)
+        self.assertEqual(boxes['Acknowledged by:']['state'], 'not_required')
+        self.assertEqual(boxes['SRC Budget Endorsement by:']['state'], 'not_required')
+
+    def test_signatures_fill_the_paper_and_the_pdf_prints_it(self):
+        res = self.propose()
+        approval_id = res.data['approval_id']
+        request = ApprovalRequest.objects.get(pk=approval_id)
+        exco_step = request.steps.order_by('order').first()
+        self.sign(self.src_exco, approval_id)
+        self.sign(self.signers['advisor'], approval_id, comment='Supported.')
+        url = reverse('campus_activity_paper', args=[res.data['id']])
+        data = self.as_user(self.president).get(url).data
+        boxes = self.boxes(data)
+        self.assertEqual(boxes['Acknowledged by:']['state'], 'signed')
+        self.assertEqual(boxes['Acknowledged by:']['name'], 'SRC EXCO')
+        self.assertTrue(boxes['Acknowledged by:']['date'])
+        self.assertEqual(boxes['Supported by:']['comment'], 'Supported.')
+        self.assertEqual(boxes['Reviewed by:']['state'], 'pending')
+        self.assertEqual(exco_step.label, 'Acknowledged by the SRC Exco (Academic & Spiritual)')
+        self.assertEqual(self.as_user(self.signers['advisor']).get(url).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.as_user(self.outsider).get(url).status_code, status.HTTP_404_NOT_FOUND)
+
+        activity = self.approve_all(approval_id)
+        data = self.as_user(self.president).get(url).data
+        self.assertEqual(data['approval_number'], activity.approval_number)
+        self.assertEqual({s['label']: s['ticked'] for s in data['secretariat']},
+                         {'HOMF': True, 'DD A&T': False, 'DD SDCL': True, 'DD IIIP': False})
+        self.assertTrue(all(d['chosen'] == 0 for d in data['decisions']))
+        pdf = self.as_user(self.president).get(reverse('campus_activity_pdf', args=[activity.pk]))
+        self.assertTrue(pdf.content.startswith(b'%PDF'))
+        self.assertGreater(len(pdf.content), 20000)  # four pages with the logo
 
 
 class PublishedActivityTests(ActivityTestBase):
