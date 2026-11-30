@@ -58,8 +58,14 @@ Each one ends with `python manage.py test` passing, `npm run build` compiling wi
   time. Check-in uses the phone's own camera to open the QR link, so no in-app scanner (and no camera permission)
   is needed on the website
 
-### M2.5. Store apps (Google Play and App Store), after M2
-One "UniPact" app for every role, built from the same React code with Capacitor.
+### M2.5. Store apps (Google Play and App Store) — app built 2026-11-30, store upload waiting on the accounts
+One "UniPact" app for every role, built from the same React code with Capacitor. How to build, sign and list it:
+[docs/STORE-APPS.md](../STORE-APPS.md).
+- Built: Capacitor 8 Android and iOS projects (`my.unipact.app`), icons and splash, token sign-in for the app,
+  push notifications through Firebase (off until configured), in-app QR scanner, delete account (Settings),
+  PDFs and CSVs through the share sheet, app links for app.unipact.my, QR codes always point at the website
+- Waiting on the owner: Google Play and Apple accounts (individual for now), Firebase project, a Mac (or cloud
+  build) for the iPhone build
 - Token sign-in for the apps (phone apps don't send the website's cookies reliably); the website stays as is
 - Native push notifications (approvals, join requests, claim decisions), camera QR scanner for check-in,
   email links that open the app

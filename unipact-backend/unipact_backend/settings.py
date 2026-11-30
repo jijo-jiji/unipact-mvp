@@ -12,6 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from corsheaders.defaults import default_headers as default_cors_headers
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -90,6 +91,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',  # serves admin/static files in production
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'unipact_backend.native_app.NativeAppTokensMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -361,6 +363,12 @@ CORS_ALLOWED_ORIGINS = env_list(
     '' if IS_PRODUCTION else 'http://localhost:5173,http://127.0.0.1:5173',
 )
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', ','.join(CORS_ALLOWED_ORIGINS))
+# The Play Store / App Store app (Capacitor) loads its pages from these origins and signs in with tokens, not cookies.
+# They must match server.hostname in unipact-frontend/capacitor.config.json.
+NATIVE_APP_ORIGINS = env_list('NATIVE_APP_ORIGINS', 'https://app.unipact.my,capacitor://app.unipact.my')
+CORS_ALLOWED_ORIGINS = [*CORS_ALLOWED_ORIGINS, *(o for o in NATIVE_APP_ORIGINS if o not in CORS_ALLOWED_ORIGINS)]
+CORS_ALLOW_HEADERS = (*default_cors_headers, 'x-unipact-client')
+CORS_EXPOSE_HEADERS = ['X-UniPact-Access', 'X-UniPact-Refresh', 'X-UniPact-Signed-Out']
 if IS_PRODUCTION and not CORS_ALLOWED_ORIGINS:
     raise ImproperlyConfigured('Set CORS_ALLOWED_ORIGINS to your frontend URL, e.g. "https://unipact.my".')
 
@@ -389,6 +397,10 @@ if AUTH_COOKIE_SAMESITE == 'None' and not AUTH_COOKIE_SECURE:
 # ------------------------------------------------------------------
 # Website address (used for links in emails) & transactional email
 # ------------------------------------------------------------------
+
+# Push notifications to the phone app (Firebase Cloud Messaging). Off when empty. The Firebase service account
+# key as JSON or base64-encoded JSON (Firebase console > Project settings > Service accounts > Generate key).
+FCM_SERVICE_ACCOUNT_JSON = os.getenv('FCM_SERVICE_ACCOUNT_JSON', '')
 
 FRONTEND_URL = os.getenv('FRONTEND_URL', '' if IS_PRODUCTION else 'http://localhost:5173').rstrip('/')
 if IS_PRODUCTION and not FRONTEND_URL:

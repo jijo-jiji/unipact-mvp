@@ -1,4 +1,6 @@
-"""Emails for UniPact Campus, sent through the platform's shared mailer (after the transaction commits)."""
+"""Emails for UniPact Campus, sent through the platform's shared mailer (after the transaction commits).
+The ones that need action also go to the phone app as push notifications (when push is set up)."""
+from unipact_backend import push
 from unipact_backend.notifications import display_name, send_email
 
 
@@ -11,6 +13,8 @@ def approval_waiting(request, step, people):
                      ('Campus', request.campus.name), ('Step', f'{step.order}. {step.label}')],
             action_label='Review it', action_path=f'/campus/approvals?open={request.pk}',
         )
+    push.notify(people, 'Waiting for your signature', f'{request.title}: {step.label}',
+                f'/campus/approvals?open={request.pk}')
 
 
 def approval_finished(request):
@@ -39,6 +43,7 @@ def approval_finished(request):
                f'{"Approved" if approved else "Not approved"}: {request.title}',
                'Your request was approved' if approved else 'Your request was not approved',
                lines, action_label='Open it', action_path=path)
+    push.notify([request.submitted_by], 'Approved' if approved else 'Not approved', request.title, path)
 
 
 def join_request_received(join_request, managers):
@@ -50,6 +55,8 @@ def join_request_received(join_request, managers):
             details=[('Message', join_request.message or '-')],
             action_label='Review requests', action_path=f'/campus/clubs/{club.pk}?tab=manage',
         )
+    push.notify(managers, f'New join request: {club.name}', f'{display_name(join_request.student)} wants to join.',
+                f'/campus/clubs/{club.pk}?tab=manage')
 
 
 def join_request_decided(join_request):
@@ -62,6 +69,9 @@ def join_request_decided(join_request):
                f'{"Welcome to" if approved else "About your request to join"} {club.name}',
                'You joined a club' if approved else 'Your join request', lines,
                action_label='Open the club', action_path=f'/campus/clubs/{club.pk}')
+    push.notify([join_request.student], f'Welcome to {club.name}' if approved else f'About {club.name}',
+                'Your join request was approved.' if approved else 'Your join request was not approved.',
+                f'/campus/clubs/{club.pk}')
 
 
 def role_given(assignment):
@@ -106,6 +116,7 @@ def activity_report_reminder(activity, people, days_late):
             details=[('Club', activity.club.name), ('Approval number', activity.approval_number or '-')],
             action_label='Write the report', action_path=f'/campus/activities/{activity.pk}?tab=report',
         )
+    push.notify(people, 'Activity report due', activity.title, f'/campus/activities/{activity.pk}?tab=report')
 
 
 def activity_report_submitted(report, advisors):
@@ -116,6 +127,7 @@ def activity_report_submitted(report, advisors):
             [f'{activity.club.name} submitted the report for "{activity.title}".'],
             action_label='Review the report', action_path=f'/campus/activities/{activity.pk}?tab=report',
         )
+    push.notify(advisors, 'Activity report to review', activity.title, f'/campus/activities/{activity.pk}?tab=report')
 
 
 def activity_report_reviewed(report, committee):
@@ -128,6 +140,8 @@ def activity_report_reviewed(report, committee):
         send_email(person.email, f'{"Report accepted" if accepted else "Changes requested"}: {activity.title}',
                    'Your activity report was reviewed', lines,
                    action_label='Open the activity', action_path=f'/campus/activities/{activity.pk}?tab=report')
+    push.notify(committee, 'Report accepted' if accepted else 'Changes requested', activity.title,
+                f'/campus/activities/{activity.pk}?tab=report')
 
 
 def claim_waiting(claim, people, days):
@@ -138,3 +152,4 @@ def claim_waiting(claim, people, days):
             details=[('Claim', claim.title), ('Type', claim.get_kind_display())],
             action_label='Review it', action_path=f'/campus/approvals?open={claim.approval.pk}',
         )
+    push.notify(people, f'GHOCS claim waiting {days} days', claim.title, f'/campus/approvals?open={claim.approval.pk}')

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Award, BarChart3, Building2, CalendarDays, ClipboardCheck, MessageSquareHeart, Newspaper, PlusCircle, Settings2, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import InstallAppCard from '../components/InstallAppCard';
+import ScanCheckInCard from '../components/campus/ScanCheckInCard';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { Card, CampusPage, Empty, ErrorNote, Loading, formatDate, useLoad } from '../components/campus/CampusUI';
 
@@ -73,6 +74,7 @@ const CampusHome = () => {
       {data && (
         <>
           <SurveyPrompt />
+          <ScanCheckInCard />
           <InstallAppCard />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Tile to="/campus/clubs" icon={Users} title="Clubs" text="Browse clubs, join one, or open the clubs you belong to." />

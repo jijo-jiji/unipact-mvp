@@ -4,6 +4,8 @@ import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
 import PageLoader from './components/PageLoader';
+import { isNativeApp } from './native/platform';
+import NativeBridge from './native/NativeBridge';
 
 // Each page is its own download, so visitors only fetch the code for the page they open.
 // After a new deploy, an open tab may ask for a file that no longer exists: reload once to get the new version.
@@ -90,12 +92,13 @@ function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <NativeBridge />
       <ToastProvider>
         <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* === PUBLIC ROUTES === */}
           {/* The "/" path is the default. It MUST point to LandingPage */}
-          <Route path="/" element={< LandingPage />} />
+          <Route path="/" element={isNativeApp ? <Navigate to="/login" replace /> : <LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterSplit />} />
           <Route path="/register/company" element={<CompanyRegister />} />

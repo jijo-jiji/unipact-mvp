@@ -11,6 +11,7 @@ import {
   ACTIVITY_LEVELS, CLUB_TYPES, Card, CampusPage, DNA_CATEGORIES, Empty, ErrorNote, Loading, MERIT_ELEMENTS,
   StatusPill, Tabs, formatDate, labelOf, useLoad,
 } from '../components/campus/CampusUI';
+import { openFile } from '../utils/openFile';
 
 const STEP_ICON = {
   APPROVED: <CheckCircle2 className="text-emerald-600" size={20} aria-hidden="true" />,
@@ -36,7 +37,7 @@ const ActivityTarget = ({ target, version }) => {
           <Link to={`/campus/activities/${target.id}`} className="btn-secondary btn-sm">Open the activity</Link>
           <button type="button" className="btn-secondary btn-sm" onClick={async () => {
             const res = await api.get(`/campus/activities/${target.id}/saf.pdf`, { responseType: 'blob' });
-            window.open(URL.createObjectURL(res.data), '_blank', 'noopener');
+            await openFile(res.data, `SAF-${target.id}.pdf`);
           }}>SAF form (PDF)</button>
         </div>
       <Tabs tabs={[['paper', 'Proposal paper'], ['details', 'Details']]} value={view} onChange={setView} label="Proposal view" />

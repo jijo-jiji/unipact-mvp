@@ -12,6 +12,7 @@ import {
   ACTIVITY_LEVELS, Card, CampusPage, ChoiceChips, DNA_CATEGORIES, Empty, ErrorNote, Field, Loading, MERIT_ELEMENTS,
   StatusPill, Tabs, formatDate, labelOf, useLoad,
 } from '../components/campus/CampusUI';
+import { openFile } from '../utils/openFile';
 
 const pts = (n) => Number(n || 0).toLocaleString('en-MY', { maximumFractionDigits: 2 });
 const errorText = (err) => {
@@ -151,7 +152,7 @@ const CampusGhocs = () => {
   const transcript = async () => {
     try {
       const res = await api.get('/campus/ghocs/transcript.pdf', { responseType: 'blob' });
-      window.open(URL.createObjectURL(res.data), '_blank', 'noopener');
+      await openFile(res.data, 'GHOCS-transcript.pdf');
     } catch (err) { showToast(errorText(err), 'error'); }
   };
 

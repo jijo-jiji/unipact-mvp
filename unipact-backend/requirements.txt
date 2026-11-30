@@ -8,6 +8,8 @@ reportlab>=4.0
 djangorestframework-simplejwt>=5.3
 django-filter>=23.0
 requests>=2.32
+# Signs the Firebase (push notification) token request; optional until FCM_SERVICE_ACCOUNT_JSON is set
+cryptography>=42
 
 # Production hosting
 gunicorn>=23.0

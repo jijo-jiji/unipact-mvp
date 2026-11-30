@@ -213,6 +213,16 @@ def password_changed(user):
     )
 
 
+def account_deleted(email):
+    """Sent to the address the account had, after its owner deleted it in the app."""
+    send_email(
+        email, 'Your UniPact account was deleted', 'Your account has been deleted',
+        [f'The UniPact account for {email} was deleted at your request. You can no longer sign in with it.',
+         'Records we must keep, such as invoices and approval trails, stay on file without your personal details.'],
+        note="If you didn't do this, contact us straight away by replying to this email.",
+    )
+
+
 def bank_details_changed(user, student_profile):
     """Alert on any change to payout bank details - real money follows these, so a silent
     change is exactly what an account-takeover attacker would want."""

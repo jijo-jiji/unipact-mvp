@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { Card, CampusPage, ErrorNote, Field, Loading, useLoad } from '../components/campus/CampusUI';
+import { openFile } from '../utils/openFile';
 
 // The pilot dashboard: whether UniPact Campus fixed UniKLSKILL's problems (P1 scattered club information,
 // P2 rejected claims, P3 slow GHOCS approval, P4 an opaque skills web), plus approval times and the survey.
@@ -138,10 +139,7 @@ const CampusDashboard = () => {
   const exportCsv = async (table) => {
     try {
       const res = await api.get('/campus/dashboard/', { params: { ...params, campus: data.campus.id, export: table }, responseType: 'blob' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(res.data);
-      link.download = `unipact-campus-${table}.csv`;
-      link.click();
+      await openFile(res.data, `unipact-campus-${table}.csv`, { download: true });
     } catch (err) { showToast(getErrorMessage(err), 'error'); }
   };
 

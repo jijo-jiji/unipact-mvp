@@ -35,6 +35,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { siteUrl } from '../utils/siteUrl';
 
 const SectionHeading = ({ title, description, action }) => (
   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -131,7 +132,7 @@ const StudentDashboard = () => {
 
   const handleCopyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}${portfolioPath}`);
+      await navigator.clipboard.writeText(siteUrl(portfolioPath));
       showToast('Portfolio link copied to your clipboard.', 'success');
     } catch {
       showToast('Could not copy automatically. Open your portfolio and copy the address bar link.', 'error');

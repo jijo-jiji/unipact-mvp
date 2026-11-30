@@ -11,6 +11,8 @@ import {
   ACTIVITY_LEVELS, Card, CampusPage, ChoiceChips, DNA_CATEGORIES, Empty, ErrorNote, Field, Loading, MERIT_ELEMENTS,
   StatusPill, Tabs, formatDate, labelOf, useLoad,
 } from '../components/campus/CampusUI';
+import { siteUrl } from '../utils/siteUrl';
+import { openFile } from '../utils/openFile';
 
 const rm = (n) => `RM ${Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (a) => {
@@ -33,7 +35,7 @@ const errorText = (err) => {
 const openPdf = async (id, showToast) => {
   try {
     const res = await api.get(`/campus/activities/${id}/saf.pdf`, { responseType: 'blob' });
-    window.open(URL.createObjectURL(res.data), '_blank', 'noopener');
+    await openFile(res.data, `SAF-${id}.pdf`);
   } catch (err) { showToast(errorText(err), 'error'); }
 };
 
@@ -82,7 +84,7 @@ const CheckIn = ({ a, onChanged }) => {
   const { data, error, loading, reload } = useLoad(`/campus/activities/${a.id}/attendance/`);
   const [email, setEmail] = useState('');
   const [big, setBig] = useState(false);
-  const link = data?.checkin_code ? `${window.location.origin}/campus/checkin/${data.checkin_code}` : '';
+  const link = data?.checkin_code ? siteUrl(`/campus/checkin/${data.checkin_code}`) : '';
 
   const control = async (body, ok) => {
     try { await api.post(`/campus/activities/${a.id}/checkin/`, body); await reload(); onChanged(); if (ok) showToast(ok, 'success'); } catch (err) { showToast(errorText(err), 'error'); }
