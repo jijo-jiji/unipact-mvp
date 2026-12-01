@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import api from '../api/client';
+import { unregisterPush } from '../native/push';
 
 const AuthContext = createContext();
 
@@ -72,6 +73,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
+        await unregisterPush();
         try {
             await api.post('/users/logout/');
         } catch (error) {

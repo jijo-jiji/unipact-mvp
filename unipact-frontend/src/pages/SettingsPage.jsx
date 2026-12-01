@@ -10,6 +10,7 @@ import { getErrorMessage } from '../utils/format';
 import { meetsPasswordRules } from '../utils/password';
 import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, MALAYSIAN_BANKS, ORG_TYPES } from '../utils/constants';
 import StudentContactFields from '../components/StudentContactFields';
+import DeleteAccountSection from '../components/DeleteAccountSection';
 import api from '../api/client';
 import { LEGAL } from '../utils/legal';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'payouts', label: 'Bank & payouts', icon: <CreditCard size={16} /> },
   { id: 'verification', label: 'Verification', icon: <ShieldCheck size={16} /> },
   { id: 'security', label: 'Password & sign-in', icon: <KeyRound size={16} /> },
+  { id: 'delete', label: 'Delete account', icon: <Trash2 size={16} /> },
 ];
 
 
@@ -641,9 +643,11 @@ const SettingsPage = () => {
               </form>
             </Section>
 
+            <DeleteAccountSection />
+
             <p className="text-sm text-[#5B6478] px-1">
               Read how we handle your data in our <Link to="/privacy" className="underline hover:text-[#0A1748]">Privacy Policy</Link>.
-              To request a copy of your data or delete your account, <SupportLink />.
+              To request a copy of your data, <SupportLink />.
             </p>
           </div>
         </div>

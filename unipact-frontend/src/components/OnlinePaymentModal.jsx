@@ -4,6 +4,7 @@ import api from '../api/client';
 import Modal from './Modal';
 import { formatMoney, getErrorMessage } from '../utils/format';
 import { agreementRequiredBy } from '../utils/agreements';
+import { isNativeApp } from '../native/platform';
 
 // Pays a project fee through ToyyibPay (FPX online banking). The server works out what is owed and opens
 // the bill; this collects a phone number for the FPX receipt and sends the client to their bank.
@@ -109,7 +110,9 @@ const OnlinePaymentModal = ({ isOpen, onClose, campaign, amount, testMode, allow
               {allowPartial && amountValid ? `Pay ${formatMoney(payValue)} with FPX` : 'Pay with FPX online banking'}
             </button>
             <p className="text-xs text-center text-[#5B6478] -mt-2">
-              Personal and corporate online banking via ToyyibPay. You&apos;ll return here once your bank confirms.
+              {isNativeApp
+                ? 'Personal and corporate online banking via ToyyibPay. Checkout opens in your browser: come back to the app when your bank confirms, and the payment shows here.'
+                : <>Personal and corporate online banking via ToyyibPay. You&apos;ll return here once your bank confirms.</>}
             </p>
           </>
         )}

@@ -1,0 +1,33 @@
+{
+  "appId": "my.unipact.app",
+  "appName": "UniPact",
+  "webDir": "dist",
+  "server": {
+    "hostname": "app.unipact.my",
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#0B1E63",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

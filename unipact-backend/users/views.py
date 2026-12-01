@@ -53,6 +53,7 @@ def _cookie_options():
     }
 
 def set_auth_cookies(response, tokens):
+    response.auth_tokens = tokens  # NativeAppTokensMiddleware hands these to the phone app
     jwt = settings.SIMPLE_JWT
     response.set_cookie(
         key='access_token',
@@ -68,9 +69,15 @@ def set_auth_cookies(response, tokens):
     )
 
 def clear_auth_cookies(response):
+    response.auth_tokens = None  # signed out: the phone app forgets its tokens
     options = _cookie_options()
     for name in ('access_token', 'refresh_token'):
         response.delete_cookie(name, path=options['path'], domain=options['domain'], samesite=options['samesite'])
+
+def campus_access(user):
+    from campus.permissions import has_campus_access
+    return has_campus_access(user)
+
 
 def account_payload(user):
     """The signed-in user's account as the frontend expects it (used by /me/ and the settings endpoint)."""
@@ -106,6 +113,8 @@ def account_payload(user):
         student_profile_data = StudentProfileSerializer(user.student_profile).data
         if user.student_profile.profile_photo:
             avatar_url = user.student_profile.profile_photo.url
+    elif user.role == User.Role.STAFF and hasattr(user, 'staff_profile'):
+        name = user.staff_profile.full_name
     else:
         name = user.get_full_name() or user.username
 
@@ -121,6 +130,8 @@ def account_payload(user):
         "id": user.id,
         "email": user.email,
         "role": user.role,
+        # Whether UniPact Campus (clubs, approvals, GHOCS) is open to this person, so the menu can offer it
+        "campus_enabled": campus_access(user),
         "name": name,
         "avatar_url": avatar_url,
         "email_verified": user.email_verified,
@@ -266,6 +277,60 @@ class PasswordChangeView(views.APIView):
         return response
 
 
+class DeleteAccountView(views.APIView):
+    """GET: whether this account can be deleted now (and if not, why). POST {password}: delete it.
+    Required by the App Store for apps that let people sign up; see users/deletion.py for what is kept."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeThrottle]
+
+    def get(self, request):
+        from .deletion import blockers
+        reasons = blockers(request.user)
+        return Response({'can_delete': not reasons, 'blockers': reasons})
+
+    def post(self, request):
+        from .deletion import blockers, delete_account
+        if not request.user.check_password(request.data.get('password') or ''):
+            return Response({'password': ['That password is not right.']}, status=status.HTTP_400_BAD_REQUEST)
+        reasons = blockers(request.user)
+        if reasons:
+            return Response({'detail': reasons[0], 'blockers': reasons}, status=status.HTTP_409_CONFLICT)
+        user_id = request.user.pk
+        old_email = delete_account(request.user)
+        log_event(SystemLog.Category.SECURITY, SystemLog.Level.INFO, f'Account deleted by its owner: user #{user_id}')
+        notifications.account_deleted(old_email)
+        response = Response({'message': 'Your account has been deleted.'})
+        clear_auth_cookies(response)
+        return response
+
+
+class DeviceTokenView(views.APIView):
+    """The phone app registers its push notification token after sign-in (POST) and removes it on sign-out
+    (DELETE). Body: {token, platform: android|ios}."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from unipact_backend.push import token_hash
+        from .models import DeviceToken
+
+        token = str(request.data.get('token') or '').strip()
+        platform = request.data.get('platform')
+        if not token or len(token) > 4096 or platform not in DeviceToken.Platform.values:
+            return Response({'detail': 'Send a token and platform (android or ios).'}, status=status.HTTP_400_BAD_REQUEST)
+        # A phone has one token: if someone else signed in on it before, it now belongs to this account
+        DeviceToken.objects.update_or_create(token_hash=token_hash(token), defaults={
+            'user': request.user, 'token': token, 'platform': platform})
+        return Response({'message': 'Notifications are on for this phone.'})
+
+    def delete(self, request):
+        from unipact_backend.push import token_hash
+        from .models import DeviceToken
+
+        token = str(request.data.get('token') or '').strip()
+        DeviceToken.objects.filter(user=request.user, token_hash=token_hash(token)).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class PasswordResetRequestView(views.APIView):
     """Always answers the same way so the form can't be used to discover which emails have accounts."""
     permission_classes = [AllowAny]
@@ -289,7 +354,7 @@ class PasswordResetRequestView(views.APIView):
             query = urlencode({'uid': urlsafe_base64_encode(force_bytes(user.pk)), 'token': default_token_generator.make_token(user)})
             notifications.password_reset(user, f'/reset-password?{query}')
             log_event(SystemLog.Category.SECURITY, SystemLog.Level.INFO, f"Password reset requested: {user.email}")
-        elif user and user.role in (User.Role.STUDENT, User.Role.COMPANY):
+        elif user and user.role in (User.Role.STUDENT, User.Role.COMPANY, User.Role.STAFF):
             # An account an admin created whose owner hasn't set a password yet: a fresh invitation
             # does the same job, so an expired link doesn't need an admin to resend it
             notifications.account_invitation(user, invitation_path(user))
@@ -406,7 +471,7 @@ class LoginView(views.APIView):
             }, status=status.HTTP_200_OK)
 
             set_auth_cookies(response, tokens)
-            
+
             # Log Success
             from .models import SystemLog
             from .utils import log_event
@@ -432,7 +497,9 @@ class CookieTokenRefreshView(views.APIView):
         from rest_framework_simplejwt.serializers import TokenRefreshSerializer
         from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
 
-        raw_refresh = request.COOKIES.get('refresh_token')
+        from unipact_backend.native_app import is_native_client
+        native = is_native_client(request)
+        raw_refresh = request.COOKIES.get('refresh_token') or (request.data.get('refresh') if native else None)
         if not raw_refresh:
             return Response({"error": "No active session."}, status=status.HTTP_401_UNAUTHORIZED)
 

@@ -22,7 +22,8 @@ def site_url(path=''):
 
 def display_name(user):
     """The friendliest name we have for a user."""
-    for attr, field in (('student_profile', 'full_name'), ('company_profile', 'company_name'), ('club_profile', 'club_name')):
+    for attr, field in (('student_profile', 'full_name'), ('company_profile', 'company_name'), ('club_profile', 'club_name'),
+                        ('staff_profile', 'full_name')):
         profile = getattr(user, attr, None) if hasattr(user, attr) else None
         if profile and getattr(profile, field, ''):
             return getattr(profile, field)
@@ -181,7 +182,10 @@ def password_reset(user, reset_path):
 def account_invitation(user, invite_path):
     """An admin created this account: the owner picks their own password from the link."""
     days = max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)
-    if user.role == 'COMPANY':
+    if user.role == 'STAFF':
+        about = ('UniPact Campus is where your university runs its clubs: membership, activity proposals and '
+                 'approvals, and GHOCS points. Your roles (for example club advisor) are set by your campus.')
+    elif user.role == 'COMPANY':
         about = ('Post projects for free, and UniPact proposes a team of verified university students for each one. '
                  'Your payment is held in escrow and released only as you approve the work.')
     else:
@@ -206,6 +210,16 @@ def password_changed(user):
         note='If this wasn\'t you, reset your password straight away using "Forgot password?" on the sign-in page, '
              'and contact us.',
         action_label='Sign in', action_path='/login',
+    )
+
+
+def account_deleted(email):
+    """Sent to the address the account had, after its owner deleted it in the app."""
+    send_email(
+        email, 'Your UniPact account was deleted', 'Your account has been deleted',
+        [f'The UniPact account for {email} was deleted at your request. You can no longer sign in with it.',
+         'Records we must keep, such as invoices and approval trails, stay on file without your personal details.'],
+        note="If you didn't do this, contact us straight away by replying to this email.",
     )
 
 

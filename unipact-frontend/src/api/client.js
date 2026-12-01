@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { isNativeApp } from '../native/platform';
+import { clearTokens, getTokens, loadSession, saveTokens } from '../native/session';
 
 // 1. Define the Base URL (Where Django lives)
 const getBaseUrl = () => {
@@ -24,8 +26,29 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true, // IMPORTANT: Cookies
+  withCredentials: !isNativeApp, // the website uses HttpOnly cookies; the phone app uses tokens (below)
 });
+
+// Phone app: send the stored token, and keep whatever the API hands back (sign-in, refresh, sign-out)
+if (isNativeApp) {
+  api.interceptors.request.use(async (config) => {
+    await loadSession();
+    config.headers['X-UniPact-Client'] = 'native';
+    const tokens = getTokens();
+    if (tokens?.access && !config.headers.Authorization) config.headers.Authorization = `Bearer ${tokens.access}`;
+    if (config.url?.includes('/users/token/refresh/') && tokens?.refresh) config.data = { refresh: tokens.refresh };
+    return config;
+  });
+  const keepTokens = async (headers) => {
+    if (!headers) return;
+    if (headers['x-unipact-access']) await saveTokens(headers['x-unipact-access'], headers['x-unipact-refresh']);
+    else if (headers['x-unipact-signed-out']) await clearTokens();
+  };
+  api.interceptors.response.use(
+    async (response) => { await keepTokens(response.headers); return response; },
+    async (error) => { await keepTokens(error.response?.headers); return Promise.reject(error); },
+  );
+}
 
 // 3. Response Interceptor: access tokens expire after 60 minutes, so on a 401
 // quietly swap the refresh cookie for a new access token and retry once.
@@ -40,6 +63,7 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retried && !isAuthCall) {
       original._retried = true;
+      delete original.headers?.Authorization; // re-sent with the new token on the retry
       try {
         refreshPromise = refreshPromise || api.post('/users/token/refresh/');
         await refreshPromise;

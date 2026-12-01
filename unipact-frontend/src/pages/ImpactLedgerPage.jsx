@@ -7,6 +7,7 @@ import BrandLogo from '../components/BrandLogo';
 import PageLoader from '../components/PageLoader';
 import { formatDate, formatMoney } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { siteUrl } from '../utils/siteUrl';
 
 const READINESS = [
   ['project_completed', 'Project completed'],
@@ -71,7 +72,7 @@ const ImpactLedgerPage = () => {
 
   const { student, project, testimonial, proof } = ledger;
   const isPublished = ledger.status === 'PUBLISHED';
-  const verifyUrl = `${window.location.origin}/ledger/${ledger.slug}`;
+  const verifyUrl = siteUrl(`/ledger/${ledger.slug}`);
   const metrics = [...(ledger.metrics || []), { value: formatMoney(ledger.bounty_value), label: 'Bounty project value' }];
   const images = [
     proof.before_image && { src: proof.before_image, caption: proof.before_caption, label: 'Before' },

@@ -5,6 +5,7 @@ import api from '../api/client';
 import Modal from './Modal';
 import { useToast } from '../context/ToastContext';
 import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
+import { siteUrl } from '../utils/siteUrl';
 
 const LinkBox = ({ label, url, open, onToggle, filename }) => {
   const { showToast } = useToast();
@@ -99,7 +100,7 @@ const AdminWorkshopModal = ({ workshop, onClose, onChanged }) => {
     }
   };
 
-  const base = `${window.location.origin}/w/${current.checkin_code}`;
+  const base = siteUrl(`/w/${current.checkin_code}`);
   const s = data?.summary;
   const slug = current.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 

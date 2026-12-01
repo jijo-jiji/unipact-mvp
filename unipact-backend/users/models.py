@@ -8,6 +8,8 @@ class User(AbstractUser):
         CLUB = 'CLUB', _('Club')
         ADMIN = 'ADMIN', _('Admin')
         STUDENT = 'STUDENT', _('Student')
+        # University staff on UniPact Campus: lecturers (club advisors), SDCL officers, deans. Invited by an admin.
+        STAFF = 'STAFF', _('University staff')
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
     email = models.EmailField(_('email address'), unique=True)
@@ -270,3 +272,20 @@ class AgreementAcceptance(models.Model):
 
     def __str__(self):
         return f"{self.user.email} accepted {self.agreement} {self.version}"
+
+
+class DeviceToken(models.Model):
+    """A phone with the UniPact app that may receive push notifications (Firebase Cloud Messaging token)."""
+    class Platform(models.TextChoices):
+        ANDROID = 'android', 'Android'
+        IOS = 'ios', 'iOS'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='device_tokens')
+    token = models.CharField(max_length=4096)
+    token_hash = models.CharField(max_length=64, unique=True)  # sha256 of the token, so it can be unique and indexed
+    platform = models.CharField(max_length=10, choices=Platform.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'{self.user.email} ({self.platform})'
