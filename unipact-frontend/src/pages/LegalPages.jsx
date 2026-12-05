@@ -92,6 +92,7 @@ export const PrivacyPolicyPage = () => {
             <li>Project messages: what you write, and any file you attach, in a project&apos;s conversation, along with when you last read it.</li>
             <li>Billing records: the amount, date, type and reference of payments. Online payments are processed by ToyyibPay through FPX online banking: we share the payer&apos;s name, email and phone number with ToyyibPay for the receipt, and we receive the payment status and reference, never your banking login or account details.</li>
             <li>Student payout details: the bank name, account number, account holder name or DuitNow ID a student gives us, used only to pay them for approved project milestones.</li>
+            <li>Workshop check-ins and feedback, and a record of B40 status: see <a href="#workshops">Workshops</a> below.</li>
           </ul>
           <p><strong>Information collected automatically:</strong> sign-in records, IP address and basic device information used for security (for example to block repeated failed sign-ins), and error reports that help us fix problems.</p>
         </>
@@ -107,7 +108,32 @@ export const PrivacyPolicyPage = () => {
           <li>To process fees and keep financial records required by law.</li>
           <li>To prevent fraud and abuse, keep the platform secure and fix errors.</li>
           <li>To improve UniPact using aggregated information that does not identify you.</li>
+          <li>To report UniPact&apos;s impact, such as how many workshops we have held and how many B40 students have been paid, using totals only. These figures never name anyone or show who is B40.</li>
         </ul>
+      ),
+    },
+    {
+      id: 'workshops', title: 'Workshops',
+      body: (
+        <>
+          <p>When you check in at a UniPact workshop, usually by scanning a QR code on the day, we collect:</p>
+          <ul>
+            <li>Your name and email address, and if you choose to give them, your WhatsApp number and university.</li>
+            <li>If you choose to tell us, whether your household is in the B40 income group. You can answer &quot;Prefer not to say&quot;.</li>
+            <li>Your answers to our short questions: how confident you feel about the workshop&apos;s skills before and after it, how likely you are to recommend it, and any comment you leave.</li>
+            <li>When you checked in and when you agreed to this use of your details.</li>
+          </ul>
+          <p>We use these details to:</p>
+          <ul>
+            <li>Record who attended and improve future workshops.</li>
+            <li>Give you the workshop&apos;s materials and the feedback form.</li>
+            <li>See whether the workshop helped you. If you have a UniPact student account, or open one later, with the same personal or university email, we link your check-in to that account. We can then see whether you joined UniPact and whether, and how much, you were paid for projects after the workshop.</li>
+            <li>Report our impact using totals only, as described above.</li>
+          </ul>
+          <p><strong>B40 status is confidential.</strong> Besides what you tell us at a workshop, a UniPact administrator may record that a student is B40 after checking proof such as an STR letter, with a short note of what was checked. Only UniPact administrators can see who is B40. It is never shown on your profile or portfolio, never shared with clients, and is only ever published as part of a total.</p>
+          <p><strong>Who sees your check-in:</strong> UniPact administrators only. Clients and other students do not see it.</p>
+          <p><strong>How long we keep it, and your choices:</strong> we keep check-ins with the workshop&apos;s records so we can follow up on its results over time. Giving your details is voluntary, but we need your name, email and agreement to check you in. You can ask us at any time to correct or delete your check-in, or to remove your B40 record, using the contact details below. A deleted check-in is removed from the workshop&apos;s results.</p>
+        </>
       ),
     },
     {
@@ -121,6 +147,7 @@ export const PrivacyPolicyPage = () => {
             <li><strong>Everyone on a project</strong> (the client and each student on its team) sees the whole of that project&apos;s conversation, including attached files. It is not a private channel between two people.</li>
             <li><strong>UniPact administrators</strong> review verification documents, manage matches, and can read and reply in every project&apos;s conversation, because UniPact is responsible for the delivery.</li>
             <li><strong>Service providers</strong> who host our website, store files, send email, process payments and report errors, under contracts that require them to protect your data.</li>
+            <li><strong>Anyone visiting our website</strong> may see impact totals, such as the number of workshops held or B40 students paid. These are counts only and never identify anyone.</li>
             <li><strong>Authorities</strong> when the law requires it.</li>
           </ul>
           <p>We do not sell your personal data. Some of our service providers may store data outside Malaysia; where they do, we take steps to ensure it is protected to a comparable standard.</p>

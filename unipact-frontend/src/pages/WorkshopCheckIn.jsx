@@ -180,7 +180,7 @@ const WorkshopCheckIn = ({ mode = 'checkin' }) => {
                       <span>
                         I agree that UniPact may keep these details to record my attendance, send me the feedback form and
                         workshop materials, and see whether the workshop helped me get paid work. See the{' '}
-                        <Link to="/privacy" className="text-[#00729F] underline">privacy policy</Link>.
+                        <Link to="/privacy#workshops" className="text-[#00729F] underline">privacy policy</Link>.
                       </span>
                     </label>
                     {fieldError('consent')}
