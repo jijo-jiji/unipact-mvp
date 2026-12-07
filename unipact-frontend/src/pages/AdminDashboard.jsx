@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ShieldAlert, CheckCircle2, XCircle, Search, Activity, Users, ChevronLeft, ChevronRight, Ban,
   Briefcase, UserCheck, Check, Sparkles, Lock, FileText, Loader2, Inbox, GraduationCap, UserPlus, Send,
-  CreditCard, Wallet, Clock, AlertCircle, Flag, X, Award, Eye, MessageSquare, HeartHandshake, BookOpen,
+  CreditCard, Wallet, Clock, AlertCircle, Flag, X, Award, Eye, MessageSquare, HeartHandshake, BookOpen, Megaphone,
 } from 'lucide-react';
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
@@ -15,6 +15,7 @@ import AdminCreateAccountModal from '../components/AdminCreateAccountModal';
 import AdminConversations from '../components/AdminConversations';
 import AdminImpactPanel from '../components/AdminImpactPanel';
 import AdminLearningPanel from '../components/AdminLearningPanel';
+import AdminOutreachPanel from '../components/AdminOutreachPanel';
 import StatusBadge from '../components/StatusBadge';
 import PageLoader from '../components/PageLoader';
 import { campaignTypeLabel, domainLabel, formatDate, formatMoney, getErrorMessage } from '../utils/format';
@@ -25,6 +26,7 @@ const TABS = [
   { key: 'entities', label: 'Users', icon: <Users size={16} /> },
   { key: 'matchmaking', label: 'Matchmaking', icon: <Sparkles size={16} /> },
   { key: 'messages', label: 'Messages', icon: <MessageSquare size={16} /> },
+  { key: 'outreach', label: 'Outreach', icon: <Megaphone size={16} /> },
   { key: 'payouts', label: 'Payouts', icon: <CreditCard size={16} /> },
   { key: 'ledgers', label: 'Impact ledgers', icon: <Award size={16} /> },
   { key: 'impact', label: 'Impact counter', icon: <HeartHandshake size={16} /> },
@@ -75,10 +77,12 @@ const useDebounced = (value, delay = 400) => {
   return debounced;
 };
 
-const AdminDashboard = () => {
+const AdminDashboard = ({ initialTab = 'dashboard' }) => {
   usePageTitle('Admin hub');
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(initialTab);
+  // Outreach tab badge: how many WhatsApp messages the signed-in sender (or everyone) still has to send
+  const [outreachSummary, setOutreachSummary] = useState(null);
   const [confirmState, setConfirmState] = useState({ isOpen: false });
 
   // Overview
@@ -192,6 +196,20 @@ const AdminDashboard = () => {
   }, [fetchConversations]);
 
   const unreadMessages = conversations.reduce((sum, c) => sum + c.unread, 0);
+
+  useEffect(() => {
+    api.get('/outreach/summary/').then((res) => setOutreachSummary(res.data)).catch(() => {});
+  }, []);
+  // Opened from a bookmark such as /admin/outreach: bring that tab into view on narrow screens
+  useEffect(() => {
+    if (dashboardLoading || initialTab === 'dashboard') return;
+    document.getElementById(`admin-tab-${initialTab}`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [dashboardLoading, initialTab]);
+  const outreachOpen = outreachSummary
+    ? (outreachSummary.me
+      ? outreachSummary.open[outreachSummary.me] || 0
+      : Object.values(outreachSummary.open).reduce((a, b) => a + b, 0))
+    : 0;
 
   const fetchLogs = useCallback(async () => {
 
@@ -560,6 +578,7 @@ const AdminDashboard = () => {
           {TABS.map(({ key, label, icon }) => (
             <button
               key={key}
+              id={`admin-tab-${key}`}
               role="tab"
               aria-selected={activeTab === key}
               onClick={() => setActiveTab(key)}
@@ -570,6 +589,7 @@ const AdminDashboard = () => {
               {icon} {label}
               {key === 'dashboard' && reviews.length > 0 && <span className="badge bg-amber-50 border-amber-200 text-amber-800 px-1.5 py-0">{reviews.length}</span>}
               {key === 'messages' && unreadMessages > 0 && <span className="badge bg-[#00AEEF] border-transparent text-[#0A1748] px-1.5 py-0">{unreadMessages}</span>}
+              {key === 'outreach' && outreachOpen > 0 && <span className="badge bg-emerald-50 border-emerald-200 text-emerald-800 px-1.5 py-0">{outreachOpen}</span>}
             </button>
           ))}
         </div>
@@ -1192,6 +1212,7 @@ const AdminDashboard = () => {
 
         {activeTab === 'impact' && <AdminImpactPanel />}
         {activeTab === 'learning' && <AdminLearningPanel />}
+        {activeTab === 'outreach' && <AdminOutreachPanel onSummary={setOutreachSummary} />}
 
         {/* PAYOUTS MANAGEMENT */}
         {activeTab === 'payouts' && (

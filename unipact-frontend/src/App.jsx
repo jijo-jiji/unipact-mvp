@@ -250,6 +250,15 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* Bookmarkable on the co-founders' phones: the hub opened on the WhatsApp outreach list */}
+          <Route
+            path="/admin/outreach"
+            element={
+              <ProtectedRoute allowedRole="ADMIN">
+                <AdminDashboard initialTab="outreach" />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Unknown URLs go back to the landing page instead of a blank screen */}
           {HeroTextures && <Route path="/dev/hero-textures" element={<HeroTextures />} />}

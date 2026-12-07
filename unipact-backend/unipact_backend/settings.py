@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'campaigns',
     'payments',
     'impact',
+    'outreach',
 
     'rest_framework_simplejwt',
     'django_filters',
@@ -259,6 +260,15 @@ TOYYIBPAY_LIVE_SECRET_KEY = (os.getenv('TOYYIBPAY_LIVE_SECRET_KEY') or os.getenv
 TOYYIBPAY_LIVE_CATEGORY_CODE = (os.getenv('TOYYIBPAY_LIVE_CATEGORY_CODE') or os.getenv('TOYYIBPAY_CATEGORY_CODE', '')).strip()
 # Sandbox payments are fake money, so in production only these accounts (emails, comma separated) may make them
 TOYYIBPAY_SANDBOX_TESTERS = [email.lower() for email in env_list('TOYYIBPAY_SANDBOX_TESTERS')]
+# Outreach page (WhatsApp messages prepared by the vault). The token lets the vault sync call the API;
+# under 32 characters the sync endpoints stay switched off. OUTREACH_OWNERS maps each sender to the email
+# they log in with: "AZIZI=a@x.com,AKIF=b@x.com,NAQIIB=c@x.com". Both are set on the host, never in the repo.
+OUTREACH_SYNC_TOKEN = os.getenv('OUTREACH_SYNC_TOKEN', '').strip()
+OUTREACH_OWNERS = {}
+for _pair in env_list('OUTREACH_OWNERS'):
+    _owner, _, _email = _pair.partition('=')
+    if _owner.strip() and _email.strip():
+        OUTREACH_OWNERS[_email.strip().lower()] = _owner.strip().upper()
 # Corporate FPX (B2B) lets companies pay above the RM 30,000 personal FPX limit; the fee is charged to UniPact
 TOYYIBPAY_ENABLE_FPX_B2B = env_bool('TOYYIBPAY_ENABLE_FPX_B2B', default=True)
 TOYYIBPAY_BILL_EXPIRY_DAYS = int(os.getenv('TOYYIBPAY_BILL_EXPIRY_DAYS', '3'))
@@ -321,6 +331,8 @@ REST_FRAMEWORK = {
         'project_message': os.getenv('THROTTLE_PROJECT_MESSAGE', '30/min'),
         # Workshop check-in and feedback forms, per IP (one room shares one Wi-Fi address)
         'workshop_checkin': os.getenv('THROTTLE_WORKSHOP_CHECKIN', '300/hour'),
+        # The vault's outreach sync (machine calls with a shared token), per IP
+        'outreach_sync': os.getenv('THROTTLE_OUTREACH_SYNC', '60/hour'),
     },
     # Don't leak the browsable API in production
     'DEFAULT_RENDERER_CLASSES': (
@@ -335,7 +347,7 @@ if TESTING:
     REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'].update({
         'login': '10000/min', 'register': '10000/min', 'token_refresh': '10000/min',
         'password_reset': '10000/min', 'password_change': '10000/min', 'email_verify': '10000/min',
-        'project_message': '10000/min', 'workshop_checkin': '10000/min',
+        'project_message': '10000/min', 'workshop_checkin': '10000/min', 'outreach_sync': '10000/min',
     })
 
 # Throttle counters: set REDIS_URL when running more than one server process so limits are shared

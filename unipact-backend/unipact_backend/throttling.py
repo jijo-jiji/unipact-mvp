@@ -53,3 +53,8 @@ class ProjectMessageThrottle(ScopedIPThrottle):
 class WorkshopCheckinThrottle(ScopedIPThrottle):
     # A whole room checks in from the same campus Wi-Fi within minutes, so this is generous
     scope = 'workshop_checkin'
+
+
+class OutreachSyncThrottle(ScopedIPThrottle):
+    # The vault sync runs every 15 minutes and makes three calls, so this leaves plenty of room
+    scope = 'outreach_sync'
