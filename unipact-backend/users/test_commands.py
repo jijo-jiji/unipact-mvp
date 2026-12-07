@@ -49,6 +49,57 @@ class CreateAdminCommandTests(TestCase):
         self.assertIn('demo account', output)
 
 
+class CreateAdminInviteTests(TestCase):
+    """--invite: no password typed anywhere; the new admin chooses one from an emailed link."""
+
+    def invite(self, email='ops@example.test', name='Nur Aisyah'):
+        from django.core import mail
+        out = StringIO()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('create_admin', '--email', email, '--name', name, '--invite', stdout=out)
+        return out.getvalue(), mail.outbox[-1]
+
+    def link_token(self, message):
+        import re
+        from urllib.parse import unquote
+        return unquote(re.search(r'/welcome\?token=([^\s"&<]+)', message.body).group(1))
+
+    def test_creates_admin_without_password_and_emails_a_link(self):
+        output, message = self.invite()
+        admin = User.objects.get(email='ops@example.test')
+        self.assertEqual(admin.role, User.Role.ADMIN)
+        self.assertTrue(admin.is_superuser and admin.is_staff)
+        self.assertFalse(admin.has_usable_password())  # can't sign in until the link is used
+        self.assertIn('invitation sent', output)
+        self.assertEqual(message.to, ['ops@example.test'])
+        self.assertIn('Nur Aisyah', message.body)
+
+        token = self.link_token(message)
+        short = self.client.post('/api/users/invitation/accept/', {'token': token, 'password': 'Short-Pass1', 'accept_terms': True},
+                                 content_type='application/json')
+        self.assertEqual(short.status_code, 400)  # admins need 12+ characters
+        ok = self.client.post('/api/users/invitation/accept/', {'token': token, 'password': 'Correct-Horse-Battery-42', 'accept_terms': True},
+                              content_type='application/json')
+        self.assertEqual(ok.status_code, 200, ok.content)
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password('Correct-Horse-Battery-42'))
+
+        # Once the password is set, the command won't overwrite it
+        with self.assertRaises(CommandError):
+            self.invite()
+
+    def test_running_it_again_resends_while_unused(self):
+        self.invite()
+        output, message = self.invite()
+        self.assertIn('sent again', output)
+        self.assertEqual(User.objects.filter(email='ops@example.test').count(), 1)
+
+    def test_refuses_an_email_that_belongs_to_another_account(self):
+        User.objects.create_user(username='s@example.test', email='s@example.test', password='x', role=User.Role.STUDENT)
+        with self.assertRaises(CommandError):
+            self.invite('s@example.test')
+
+
 class RemoveDemoAccountsCommandTests(TestCase):
     def setUp(self):
         for email in ('student@unipact.com', 'cybercorp@test.com', 'company_3_4821@example.com'):

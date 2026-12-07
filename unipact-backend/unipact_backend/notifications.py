@@ -181,7 +181,10 @@ def password_reset(user, reset_path):
 def account_invitation(user, invite_path):
     """An admin created this account: the owner picks their own password from the link."""
     days = max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)
-    if user.role == 'COMPANY':
+    if user.role == 'ADMIN':
+        about = ('You have been added to the UniPact team, with access to the admin hub, including the '
+                 'Outreach page for WhatsApp messages. Admin passwords need at least 12 characters.')
+    elif user.role == 'COMPANY':
         about = ('Post projects for free, and UniPact proposes a team of verified university students for each one. '
                  'Your payment is held in escrow and released only as you approve the work.')
     else:
