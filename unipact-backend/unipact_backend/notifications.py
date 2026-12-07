@@ -35,7 +35,8 @@ def sender_domain():
 
 
 def send_email(to, subject, heading, lines=(), details=(), action_label=None, action_path=None, note=None, preheader=None,
-               attachments=()):
+               attachments=(), raise_errors=False):
+    """raise_errors=True is for commands run by hand, which must say when the email didn't go."""
     recipients = sorted({email for email in ([to] if isinstance(to, str) else to) if email})
     if not recipients:
         return
@@ -74,9 +75,14 @@ def send_email(to, subject, heading, lines=(), details=(), action_label=None, ac
                 message.attach(filename, content, mimetype)
             message.send()
         except Exception:  # noqa: BLE001 - email problems must never break the user's action
+            if raise_errors:
+                raise
             logger.exception('Failed to send "%s" email to %s', subject, ', '.join(recipients))
 
-    transaction.on_commit(deliver)
+    if raise_errors:
+        deliver()  # sent now, so the caller learns whether it went
+    else:
+        transaction.on_commit(deliver)
 
 
 def _students(campaign):
@@ -178,7 +184,7 @@ def password_reset(user, reset_path):
     )
 
 
-def account_invitation(user, invite_path):
+def account_invitation(user, invite_path, raise_errors=False):
     """An admin created this account: the owner picks their own password from the link."""
     days = max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)
     if user.role == 'ADMIN':
@@ -196,7 +202,7 @@ def account_invitation(user, invite_path):
          f'({user.email}).',
          about,
          f'Choose a password to start using it. The link works once and expires in {days} days.'],
-        action_label='Set your password', action_path=invite_path,
+        action_label='Set your password', action_path=invite_path, raise_errors=raise_errors,
         note="If you weren't expecting this, you can ignore this email: the account can't be used until a password "
              'is chosen. If the link has expired, use "Forgot password?" on the sign-in page for a new one.',
     )

@@ -87,12 +87,22 @@ class Command(BaseCommand):
                 first_name=first, last_name=last, is_verified=True,
             )
             action = 'Admin account created and invitation sent'
-        notifications.account_invitation(user, invitation_path(user))
+        days = max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)
+        path = invitation_path(user)
+        try:
+            notifications.account_invitation(user, path, raise_errors=True)
+        except Exception as exc:  # noqa: BLE001 - report it plainly instead of a traceback
+            log_event(SystemLog.Category.SECURITY, SystemLog.Level.WARNING, f'Admin invitation email to {email} failed: {exc!r}')
+            self.stdout.write(self.style.ERROR(
+                f'The account {email} is ready, but the email could NOT be sent ({type(exc).__name__}: {exc}).\n'
+                'Check the EMAIL_* settings (try: python manage.py sendtestemail you@example.com), '
+                'then run this command again to resend.\n'
+                f'Or pass this one-time link to them privately (it works once, for {days} days):\n'
+                f'{notifications.site_url(path)}'
+            ))
+            return
         log_event(SystemLog.Category.SECURITY, SystemLog.Level.INFO, f'Admin invitation emailed to {email}')
-        self.stdout.write(self.style.SUCCESS(
-            f'{action} to {email}. The link works once and expires in '
-            f'{max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)} days.'
-        ))
+        self.stdout.write(self.style.SUCCESS(f'{action} to {email}. The link works once and expires in {days} days.'))
 
     def _get_password(self, probe):
         password = os.environ.get('ADMIN_PASSWORD')

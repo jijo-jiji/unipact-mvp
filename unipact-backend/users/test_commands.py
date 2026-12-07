@@ -94,6 +94,16 @@ class CreateAdminInviteTests(TestCase):
         self.assertIn('sent again', output)
         self.assertEqual(User.objects.filter(email='ops@example.test').count(), 1)
 
+    def test_says_plainly_when_the_email_fails_and_shows_the_link(self):
+        out = StringIO()
+        with mock.patch('django.core.mail.EmailMultiAlternatives.send', side_effect=OSError('connection closed')),                 self.captureOnCommitCallbacks(execute=True):
+            call_command('create_admin', '--email', 'ops@example.test', '--invite', stdout=out)
+        output = out.getvalue()
+        self.assertIn('could NOT be sent', output)
+        self.assertNotIn('invitation sent', output)
+        self.assertIn('/welcome?token=', output)
+        self.assertTrue(User.objects.filter(email='ops@example.test', role=User.Role.ADMIN).exists())
+
     def test_refuses_an_email_that_belongs_to_another_account(self):
         User.objects.create_user(username='s@example.test', email='s@example.test', password='x', role=User.Role.STUDENT)
         with self.assertRaises(CommandError):
