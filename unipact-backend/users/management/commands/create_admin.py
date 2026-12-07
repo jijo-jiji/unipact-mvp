@@ -1,6 +1,7 @@
 import getpass
 import os
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
@@ -15,13 +16,17 @@ class Command(BaseCommand):
     help = (
         'Create a UniPact admin account (role ADMIN, staff and superuser). '
         'The password is asked for interactively, or read from the ADMIN_PASSWORD environment variable '
-        'for non-interactive hosts. It must pass the same strength rules as user sign-ups.'
+        'for non-interactive hosts. It must pass the same strength rules as user sign-ups. '
+        'With --invite nobody types a password: the new admin is emailed a link to choose their own.'
     )
 
     def add_arguments(self, parser):
         parser.add_argument('--email', required=True, help='Admin email address, used to sign in')
         parser.add_argument('--name', default='', help='Admin full name (optional)')
         parser.add_argument('--reset-password', action='store_true', help='Set a new password if this admin already exists')
+        parser.add_argument('--invite', action='store_true',
+                            help='Email the admin a "set your password" link instead of asking for a password '
+                                 '(run it again to resend while they have not used it)')
 
     def handle(self, *args, **options):
         email = options['email'].strip().lower()
@@ -33,6 +38,8 @@ class Command(BaseCommand):
         existing = User.objects.filter(email__iexact=email).first()
         if existing and existing.role != User.Role.ADMIN:
             raise CommandError(f'{email} already belongs to a {existing.role.lower()} account. Use a different email for the admin.')
+        if options['invite']:
+            return self._invite(email, existing, options['name'])
         if existing and not options['reset_password']:
             raise CommandError(f'Admin {email} already exists. Add --reset-password to set a new password.')
 
@@ -58,6 +65,34 @@ class Command(BaseCommand):
                 f'\nWarning: {demo.count()} demo account(s) with publicly known passwords exist in this database. '
                 'Remove them with: python manage.py remove_demo_accounts --yes'
             ))
+
+    def _invite(self, email, existing, name):
+        from unipact_backend import notifications
+        from users.utils import invitation_path, log_event
+        from users.models import SystemLog
+
+        if existing and existing.has_usable_password():
+            raise CommandError(f'Admin {email} has already set a password. They can use "Forgot password?" on the sign-in page.')
+        if existing:
+            user = existing
+            if not user.is_active:
+                user.is_active = True
+                user.save(update_fields=['is_active'])
+            action = 'Invitation sent again'
+        else:
+            first, _, last = name.partition(' ')
+            # No password yet: the account can't be signed in to until the link is used
+            user = User.objects.create_superuser(
+                username=email, email=email, password=None, role=User.Role.ADMIN,
+                first_name=first, last_name=last, is_verified=True,
+            )
+            action = 'Admin account created and invitation sent'
+        notifications.account_invitation(user, invitation_path(user))
+        log_event(SystemLog.Category.SECURITY, SystemLog.Level.INFO, f'Admin invitation emailed to {email}')
+        self.stdout.write(self.style.SUCCESS(
+            f'{action} to {email}. The link works once and expires in '
+            f'{max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)} days.'
+        ))
 
     def _get_password(self, probe):
         password = os.environ.get('ADMIN_PASSWORD')

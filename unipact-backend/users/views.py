@@ -289,7 +289,7 @@ class PasswordResetRequestView(views.APIView):
             query = urlencode({'uid': urlsafe_base64_encode(force_bytes(user.pk)), 'token': default_token_generator.make_token(user)})
             notifications.password_reset(user, f'/reset-password?{query}')
             log_event(SystemLog.Category.SECURITY, SystemLog.Level.INFO, f"Password reset requested: {user.email}")
-        elif user and user.role in (User.Role.STUDENT, User.Role.COMPANY):
+        elif user and user.role in (User.Role.STUDENT, User.Role.COMPANY, User.Role.ADMIN):
             # An account an admin created whose owner hasn't set a password yet: a fresh invitation
             # does the same job, so an expired link doesn't need an admin to resend it
             notifications.account_invitation(user, invitation_path(user))
@@ -1369,6 +1369,8 @@ class AccountInvitationAcceptView(views.APIView):
             check_new_password(data['password'], user.email)
         except exceptions.ValidationError as exc:
             return Response({"password": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        if user.role == User.Role.ADMIN and len(data['password']) < 12:
+            return Response({"password": ["Admin passwords need at least 12 characters."]}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             # Lock the account and read the link again, so a double-submit can't set two passwords
