@@ -3,7 +3,7 @@ from .views import (
     CreatePaymentIntentView, MockCheckoutView, ConfirmPaymentView, TransactionHistoryView, TreasurySummaryView,
     StudentPayoutListView, AdminPayoutListView, AdminRecordPayoutView, AdminRecordClientPaymentView,
     ToyyibPayCreateBillView, ToyyibPayCallbackView, ToyyibPayVerifyView, RequestInvoiceView,
-    InvoiceListView, InvoicePdfView,
+    InvoiceListView, InvoicePdfView, PaymentReceiptView,
     AdminQuotationListCreateView, AdminQuotationDetailView, AdminQuotationSendView,
     QuotationAcceptView, QuotationRequestChangesView, QuotationPdfView,
 )
@@ -38,5 +38,6 @@ urlpatterns = [
     path('admin/payouts/', AdminPayoutListView.as_view(), name='admin_payouts_list'),
     path('admin/payouts/<int:pk>/record/', AdminRecordPayoutView.as_view(), name='admin_record_payout'),
     path('admin/campaigns/<int:campaign_id>/record-payment/', AdminRecordClientPaymentView.as_view(), name='admin_record_client_payment'),
+    path('receipts/<int:transaction_id>/', PaymentReceiptView.as_view(), name='payment_receipt'),
 ]
 

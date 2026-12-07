@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ShieldAlert, CheckCircle2, XCircle, Search, Activity, Users, ChevronLeft, ChevronRight, Ban,
   Briefcase, UserCheck, Check, Sparkles, Lock, FileText, Loader2, Inbox, GraduationCap, UserPlus, Send,
-  CreditCard, Wallet, Clock, AlertCircle, Flag, X, Award, Eye, MessageSquare, HeartHandshake, BookOpen, Megaphone,
+  CreditCard, Wallet, Clock, AlertCircle, Flag, X, Award, Eye, MessageSquare, HeartHandshake, BookOpen, Megaphone, FolderPlus,
+  Paperclip,
 } from 'lucide-react';
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
@@ -12,6 +13,7 @@ import Modal from '../components/Modal';
 import AdminUserModal from '../components/AdminUserModal';
 import AdminQuotationPanel from '../components/AdminQuotationPanel';
 import AdminCreateAccountModal from '../components/AdminCreateAccountModal';
+import AdminPostProjectModal from '../components/AdminPostProjectModal';
 import AdminConversations from '../components/AdminConversations';
 import AdminImpactPanel from '../components/AdminImpactPanel';
 import AdminLearningPanel from '../components/AdminLearningPanel';
@@ -101,6 +103,8 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
   const [entityFilters, setEntityFilters] = useState({ role: 'STUDENT', rank: '', tier: '', search: '' });
   const [entityCounts, setEntityCounts] = useState({ STUDENT: 0, COMPANY: 0, CLUB: 0 });
   const [createAccountOpen, setCreateAccountOpen] = useState(false);
+  // Posting a project for a client: false (closed), or { client } where client may be null (choose one)
+  const [postProject, setPostProject] = useState(false);
   const debouncedSearch = useDebounced(entityFilters.search);
 
   // Matchmaking
@@ -125,7 +129,7 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
   const [billing, setBilling] = useState({ payment_structure: 'UPFRONT', platform_fee_percent: '' });
   const [savingBilling, setSavingBilling] = useState(false);
   const [selectedEscrow, setSelectedEscrow] = useState(null);
-  const [clientPayment, setClientPayment] = useState({ amount: '', reference: '' });
+  const [clientPayment, setClientPayment] = useState({ amount: '', reference: '', paid_on: '', receipt: null });
   const [recordingClientPayment, setRecordingClientPayment] = useState(false);
 
   // Payouts state
@@ -349,7 +353,7 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
         : [{ title: 'Delivery', percentage: 100 }]
     );
     setBilling({ payment_structure: camp.payment_structure || 'UPFRONT', platform_fee_percent: camp.platform_fee_percent ?? '' });
-    setClientPayment({ amount: '', reference: '' });
+    setClientPayment({ amount: '', reference: '', paid_on: '', receipt: null });
     setSelectedEscrow(null);
     loadEscrow(camp.id);
     // Below the lg breakpoint the match panel sits under the project list, so bring it into view
@@ -393,11 +397,14 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
     e.preventDefault();
     setRecordingClientPayment(true);
     try {
-      const res = await api.post(`/payments/admin/campaigns/${selectedCampaign.id}/record-payment/`, {
-        amount: clientPayment.amount.trim(),
-        reference: clientPayment.reference.trim(),
-      });
-      setClientPayment({ amount: '', reference: '' });
+      // Sent as a form so the transfer slip can go with it
+      const body = new FormData();
+      body.append('amount', clientPayment.amount.trim());
+      body.append('reference', clientPayment.reference.trim());
+      if (clientPayment.paid_on) body.append('paid_on', clientPayment.paid_on);
+      if (clientPayment.receipt) body.append('receipt', clientPayment.receipt);
+      const res = await api.post(`/payments/admin/campaigns/${selectedCampaign.id}/record-payment/`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setClientPayment({ amount: '', reference: '', paid_on: '', receipt: null });
       if (res.data.project_started) {
         // Paid in full against the client's invoice: the project started without them clicking again
         showToast(`${res.data.message} The invoice is paid and the project has started.`, 'success');
@@ -863,6 +870,9 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
             <section className="lg:col-span-5 space-y-3">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <h2 className="font-heading font-bold text-lg flex items-center gap-2"><Briefcase size={17} className="text-[#00AEEF]" /> Client projects</h2>
+                <button type="button" onClick={() => setPostProject({ client: null })} className="btn-primary btn-sm">
+                  <FolderPlus size={14} /> Post for a client
+                </button>
                 <div className="flex gap-1" role="group" aria-label="Filter projects">
                   {[['OPEN', 'Needs match'], ['MATCHED', 'Matched'], ['ALL', 'All']].map(([value, label]) => (
                     <button key={value} onClick={() => setCampaignFilter(value)}
@@ -1074,8 +1084,29 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
                           aria-label="Payment reference"
                           className="input flex-1 font-mono"
                         />
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-end gap-2">
+                        <div>
+                          <label className="block text-xs text-[#5B6478] mb-1" htmlFor="client-paid-on">Date received</label>
+                          <input
+                            id="client-paid-on" type="date"
+                            value={clientPayment.paid_on}
+                            max={new Date().toLocaleDateString('en-CA')}
+                            onChange={(e) => setClientPayment((p) => ({ ...p, paid_on: e.target.value }))}
+                            className="input sm:w-40"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <label className="block text-xs text-[#5B6478] mb-1" htmlFor="client-receipt">Transfer slip <span>(optional, PDF or picture)</span></label>
+                          <input
+                            id="client-receipt" key={clientPayment.receipt ? 'has-receipt' : 'no-receipt'} type="file"
+                            accept=".pdf,.png,.jpg,.jpeg,.webp"
+                            onChange={(e) => setClientPayment((p) => ({ ...p, receipt: e.target.files?.[0] || null }))}
+                            className="block w-full text-sm text-[#5B6478] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-white file:text-[#0A1748] file:font-semibold"
+                          />
+                        </div>
                         <button type="submit" disabled={recordingClientPayment || !clientPayment.amount || !clientPayment.reference.trim()} className="btn-primary btn-sm whitespace-nowrap">
-                          {recordingClientPayment ? <Loader2 size={13} className="animate-spin" /> : <CreditCard size={13} />} Record payment
+                          {recordingClientPayment ? <Loader2 size={13} className="animate-spin" /> : <CreditCard size={13} />} Mark as paid
                         </button>
                       </div>
                     </form>
@@ -1088,7 +1119,13 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
                           {selectedEscrow.payments.map((p) => (
                             <li key={p.id} className="py-2 flex justify-between gap-3">
                               <span className="min-w-0">
-                                {formatDate(p.created_at)} · <span className="font-mono text-xs">{p.reference || `TX-${p.id}`}</span>
+                                {formatDate(p.paid_at || p.created_at)} · <span className="font-mono text-xs">{p.reference || `TX-${p.id}`}</span>
+                                {p.has_receipt && (
+                                  <a href={`${api.defaults.baseURL}/payments/receipts/${p.id}/`} target="_blank" rel="noopener noreferrer"
+                                    className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-[#00729F] hover:underline">
+                                    <Paperclip size={12} /> Slip
+                                  </a>
+                                )}
                                 {p.is_test && <span className="ml-2 badge bg-amber-50 border-amber-200 text-amber-800 text-[10px]">Test, no real money</span>}
                               </span>
                               <strong className="text-[#0B1E63] whitespace-nowrap">{formatMoney(p.amount)}</strong>
@@ -1551,6 +1588,22 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
             else fetchEntities();
           }}
           onView={(id) => { setCreateAccountOpen(false); setDetailUserId(id); }}
+          onPostProject={(account) => { setCreateAccountOpen(false); setPostProject({ client: { id: account.id, name: account.name } }); }}
+        />
+      )}
+
+      {postProject && (
+        <AdminPostProjectModal
+          initialClient={postProject.client}
+          onClose={() => setPostProject(false)}
+          onPosted={(campaign) => {
+            setPostProject(false);
+            showToast(`Posted "${campaign.title}" for ${campaign.company_name}. Match students to it now.`, 'success');
+            setActiveTab('matchmaking');
+            setCampaignFilter('OPEN');
+            fetchMatchmakingData();
+            handleSelectCampaign(campaign);
+          }}
         />
       )}
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Briefcase, CheckCircle2, GraduationCap, Loader2, Mail, UserPlus } from 'lucide-react';
+import { AlertCircle, Briefcase, CheckCircle2, FolderPlus, GraduationCap, Loader2, Mail, UserPlus } from 'lucide-react';
 import api from '../api/client';
 import Modal from './Modal';
 import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, ORG_TYPES } from '../utils/constants';
@@ -13,6 +13,7 @@ const TYPES = [
 const EMPTY = {
   email: '', full_name: '', university: '', major: '', domain_focus: 'SOFTWARE_DEV', skills: '',
   company_name: '', company_details: '', org_type: 'COMPANY', registration_number: '', verified: true,
+  contact_name: '', contact_phone: '', send_invitation: true,
 };
 
 const REQUIRED = {
@@ -29,8 +30,9 @@ const fieldErrors = (data) => Object.fromEntries(
 
 // An admin sets up a student or company account. There's no password: the person is emailed a link to
 // choose their own, so the admin never knows it. After each one the form can start again, for setting
-// up several people in a row.
-const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onCreated, onView }) => {
+// up several people in a row. For a client who'd rather UniPact handled everything (a WhatsApp chat or
+// a call), the email can wait: the admin sends it later from the account's details.
+const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onCreated, onView, onPostProject }) => {
   const [role, setRole] = useState(initialRole);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -45,7 +47,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
   };
 
   const startAgain = () => {
-    setForm((f) => ({ ...EMPTY, verified: f.verified }));
+    setForm((f) => ({ ...EMPTY, verified: f.verified, send_invitation: f.send_invitation }));
     setErrors({});
     setError('');
     setCreated(null);
@@ -80,6 +82,8 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
           company_details: form.company_details.trim(), org_type: form.org_type,
           registration_number: form.org_type === 'CLUB' ? '' : form.registration_number.trim(),
           university: form.org_type === 'CLUB' ? form.university.trim() : '',
+          contact_name: form.contact_name.trim(), contact_phone: form.contact_phone.trim(),
+          send_invitation: form.send_invitation,
         };
     try {
       const res = await api.post('/users/admin/users/create/', payload);
@@ -104,10 +108,21 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
           <span className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4"><CheckCircle2 size={28} /></span>
           <p className="font-heading font-bold text-lg">Account created for {created.name}</p>
           <p className="text-sm text-[#5B6478] mt-1.5">
-            We&apos;ve emailed <strong className="text-[#0A1748]">{created.email}</strong> a link to set their password. It works for 7 days.
+            {created.invitation_sent === false
+              ? <>No email sent yet. When they want to log in, open their account and send the invitation.</>
+              : <>We&apos;ve emailed <strong className="text-[#0A1748]">{created.email}</strong> a link to set their password. It works for 7 days.</>}
           </p>
           <div className="flex flex-wrap justify-center gap-3 mt-6">
-            <button type="button" onClick={startAgain} className="btn-primary"><UserPlus size={15} /> Create another</button>
+            {created.role === 'COMPANY' && onPostProject ? (
+              <>
+                <button type="button" onClick={() => { const client = created; startAgain(); onPostProject(client); }} className="btn-primary">
+                  <FolderPlus size={15} /> Post their project
+                </button>
+                <button type="button" onClick={startAgain} className="btn-secondary"><UserPlus size={15} /> Create another</button>
+              </>
+            ) : (
+              <button type="button" onClick={startAgain} className="btn-primary"><UserPlus size={15} /> Create another</button>
+            )}
             <button type="button" onClick={() => { const id = created.id; startAgain(); onView?.(id); }} className="btn-secondary">View account</button>
             <button type="button" onClick={close} className="btn-secondary">Done</button>
           </div>
@@ -206,9 +221,21 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                 <input id="ca-email" type="email" required value={form.email} onChange={set('email')} className="input" placeholder="name@company.com" autoComplete="off" />
                 {fieldError('email')}
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="field-label" htmlFor="ca-contact-name">Contact person <span className="font-normal text-[#5B6478]">(optional)</span></label>
+                  <input id="ca-contact-name" value={form.contact_name} onChange={set('contact_name')} className="input" placeholder="Encik Hafiz" autoComplete="off" />
+                  {fieldError('contact_name')}
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="ca-contact-phone">Phone / WhatsApp <span className="font-normal text-[#5B6478]">(optional)</span></label>
+                  <input id="ca-contact-phone" type="tel" value={form.contact_phone} onChange={set('contact_phone')} className="input" placeholder="012-345 6789" autoComplete="off" />
+                  {fieldError('contact_phone')}
+                </div>
+              </div>
               <div>
                 <label className="field-label" htmlFor="ca-details">Notes <span className="font-normal text-[#5B6478]">(optional)</span></label>
-                <textarea id="ca-details" rows={2} value={form.company_details} onChange={set('company_details')} className="input" placeholder="Address, contact person, how we met" />
+                <textarea id="ca-details" rows={2} value={form.company_details} onChange={set('company_details')} className="input" placeholder="Address, how we met" />
               </div>
             </>
           )}
@@ -221,10 +248,22 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
             </span>
           </label>
 
-          <p className="flex items-start gap-2 text-xs text-[#5B6478]">
-            <Mail size={14} className="shrink-0 mt-px text-[#00729F]" />
-            We&apos;ll email them a link to set their own password and accept the terms. It works for 7 days, and you never see their password.
-          </p>
+          {role === 'COMPANY' && (
+            <label className="flex items-start gap-3 p-3 rounded-lg border border-[rgba(10,23,72,0.12)] bg-[#F5F7FC] cursor-pointer text-sm">
+              <input type="checkbox" checked={form.send_invitation} onChange={set('send_invitation')} className="mt-0.5 w-5 h-5 shrink-0 accent-[#00AEEF]" />
+              <span>
+                <span className="font-semibold text-[#0A1748]">Email them a login link now</span>
+                <span className="block text-[#5B6478]">Untick if UniPact is handling everything for them. You can send it later from their account.</span>
+              </span>
+            </label>
+          )}
+
+          {(role === 'STUDENT' || form.send_invitation) && (
+            <p className="flex items-start gap-2 text-xs text-[#5B6478]">
+              <Mail size={14} className="shrink-0 mt-px text-[#00729F]" />
+              We&apos;ll email them a link to set their own password and accept the terms. It works for 7 days, and you never see their password.
+            </p>
+          )}
 
           <div className="flex justify-end gap-3 pt-1">
             <button type="button" onClick={close} disabled={busy} className="btn-secondary">Cancel</button>

@@ -49,6 +49,10 @@ class CompanyProfile(models.Model):
     # uploaded as ssm_document
     university = models.CharField(max_length=255, blank=True)
     company_details = models.TextField(blank=True)
+    # Who UniPact deals with day to day. Admins fill these in for clients they sign up themselves
+    # (concierge clients who never fill in a form), so the team knows who to call or WhatsApp.
+    contact_name = models.CharField(max_length=150, blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True)
     tier = models.CharField(max_length=10, choices=Tier.choices, default=Tier.FREE)
     verification_status = models.CharField(
         max_length=20, 

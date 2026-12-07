@@ -41,6 +41,8 @@ class Transaction(models.Model):
     stripe_payment_id = models.CharField(max_length=100, blank=True, null=True)
     # Bank/DuitNow reference for client payments an admin records by hand (offline or MANUAL billing)
     reference = models.CharField(max_length=100, blank=True)
+    # The client's bank transfer slip or screenshot, attached by the admin who recorded the payment
+    receipt = models.FileField(upload_to='payment_receipts/', blank=True, null=True)
     related_campaign = models.ForeignKey(Campaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='transactions')
     provider = models.CharField(max_length=20, choices=Provider.choices, blank=True)
     # The payment gateway's id for this payment (a ToyyibPay BillCode)

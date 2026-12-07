@@ -2,6 +2,7 @@ import logging
 from decimal import Decimal, InvalidOperation
 
 from rest_framework import generics, permissions, status, exceptions
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.conf import settings
@@ -56,7 +57,9 @@ class CampaignListCreateView(generics.ListCreateAPIView):
         return Campaign.objects.filter(status=Campaign.Status.OPEN).select_related('company')
 
     def perform_create(self, serializer):
-        # Ensure only companies can create
+        if self.request.user.role == User.Role.ADMIN:
+            return self.create_for_client(serializer)
+        # Otherwise only companies can create
         if self.request.user.role != User.Role.COMPANY:
             raise exceptions.PermissionDenied("Only companies can create campaigns.")
         
@@ -82,6 +85,34 @@ class CampaignListCreateView(generics.ListCreateAPIView):
         from users.models import SystemLog
         from users.utils import log_event
         log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO, f"New Quest: '{instance.title}' posted by {self.request.user.company_profile.company_name}")
+
+    def create_for_client(self, serializer):
+        """Concierge clients: an admin posts the project for a client who told UniPact what they need by
+        WhatsApp or a call, so the client never fills in the form. It goes straight to OPEN for matching.
+        The client needn't have confirmed their email or set a password: UniPact already knows them."""
+        from users.models import SystemLog
+        from users.utils import log_event
+
+        # The client's account id, as the admin's user list and "Create account" give it
+        client_id = self.request.data.get('client_user_id')
+        try:
+            company = CompanyProfile.objects.select_related('user').get(user_id=int(client_id))
+        except (TypeError, ValueError, CompanyProfile.DoesNotExist):
+            raise ValidationError({'client_user_id': ['Choose the client this project is for.']})
+        if serializer.validated_data.get('is_volunteer') and company.org_type != CompanyProfile.OrgType.NGO:
+            raise ValidationError({'is_volunteer': ['Only NGOs can have unpaid volunteer projects.']})
+        if not company.user.is_active:
+            raise ValidationError({'client_user_id': ["This client's account is blocked. Unblock it first."]})
+
+        # Billing stays on the safe defaults here; admins change it from the project's billing settings
+        instance = serializer.save(
+            company=company,
+            status=Campaign.Status.OPEN,
+            payment_structure=Campaign.PaymentStructure.UPFRONT,
+            platform_fee_percent=None,
+        )
+        log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO,
+                  f"Admin {self.request.user.email} posted '{instance.title}' for {company.company_name}")
 
 class CampaignDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Campaign.objects.all()

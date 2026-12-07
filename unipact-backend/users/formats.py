@@ -24,6 +24,20 @@ def malaysian_mobile(value):
     return '+6' + digits
 
 
+def phone_number(value):
+    """Any client contact number, Malaysian or overseas, in international form.
+    '012-345 6789' -> '+60123456789', '03-2161 1234' -> '+60321611234', '+65 9123 4567' -> '+6591234567'."""
+    raw = str(value or '').strip()
+    digits = re.sub(r'[\s().-]', '', raw)
+    if digits.startswith('+'):
+        digits = digits[1:]
+    elif digits.startswith('0'):
+        digits = '60' + digits[1:]
+    if not re.fullmatch(r'\d{8,15}', digits):
+        raise ValidationError('Enter a phone number, e.g. 012-345 6789 or +65 9123 4567.')
+    return '+' + digits
+
+
 def university_email(value):
     email = str(value or '').strip().lower()
     domain = email.rpartition('@')[2]

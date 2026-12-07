@@ -62,7 +62,8 @@ def escrow_summary(campaign):
         'outstanding': max(campaign.budget - paid, Decimal('0.00')),
         'due_now': _due_now(campaign),
         'payments': [
-            {'id': p.id, 'amount': p.amount, 'reference': p.reference, 'created_at': p.created_at, 'is_test': p.is_test}
+            {'id': p.id, 'amount': p.amount, 'reference': p.reference, 'created_at': p.created_at, 'is_test': p.is_test,
+             'paid_at': p.paid_at, 'has_receipt': bool(p.receipt)}
             for p in payments
         ],
     }

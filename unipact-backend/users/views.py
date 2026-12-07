@@ -1293,16 +1293,20 @@ class AdminCreateAccountView(views.APIView):
                     user=user, company_name=name, company_details=(data.get('company_details') or '').strip(),
                     org_type=data['org_type'], registration_number=data['registration_number'],
                     university=data['university'],
+                    contact_name=(data.get('contact_name') or '').strip(), contact_phone=data.get('contact_phone') or '',
                     verification_status=CompanyProfile.VerificationStatus.VERIFIED if verified
                     else CompanyProfile.VerificationStatus.HIGH_RISK
                     if is_public_domain(email) and data['org_type'] != CompanyProfile.OrgType.CLUB
                     else CompanyProfile.VerificationStatus.PENDING_REVIEW,
                 )
-            notifications.account_invitation(user, invitation_path(user))
+            invited = data['send_invitation']
+            if invited:
+                notifications.account_invitation(user, invitation_path(user))
 
         log_event(SystemLog.Category.GROWTH, SystemLog.Level.INFO,
-                  f"Admin {request.user.email} created a {role.lower()} account: {name} ({email})")
-        return Response({"id": user.id, "email": user.email, "role": user.role, "name": name},
+                  f"Admin {request.user.email} created a {role.lower()} account: {name} ({email})"
+                  + ("" if invited else " - no invitation sent yet"))
+        return Response({"id": user.id, "email": user.email, "role": user.role, "name": name, "invitation_sent": invited},
                         status=status.HTTP_201_CREATED)
 
 

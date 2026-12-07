@@ -10,7 +10,7 @@ import { domainLabel, formatDate, formatMoney, getErrorMessage } from '../utils/
 // What an admin may correct, per account type. Email, bank details and documents stay with the owner.
 const EDITABLE = {
   STUDENT: ['full_name', 'university', 'major', 'domain_focus', 'skills', 'bio', 'club_affiliation_name', 'club_affiliation_role', 'secondary_email'],
-  COMPANY: ['company_name', 'org_type', 'registration_number', 'university'],
+  COMPANY: ['company_name', 'org_type', 'registration_number', 'university', 'contact_name', 'contact_phone'],
   CLUB: ['club_name', 'university'],
 };
 
@@ -158,10 +158,10 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
           {detail.invitation_pending && (
             <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 mb-5 text-sm text-amber-900">
               <span className="flex-1 min-w-[220px]">
-                Created by an admin. They haven&apos;t set a password from the invitation email yet, so they can&apos;t sign in.
+                Created by an admin. They haven&apos;t set a password yet, so they can&apos;t sign in. Send the invitation when they want to log in.
               </span>
               <button type="button" onClick={resendInvitation} disabled={resending || !detail.is_active} className="btn-secondary btn-sm shrink-0">
-                {resending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Resend invitation
+                {resending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send invitation
               </button>
             </div>
           )}
@@ -239,6 +239,8 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                 {profile.org_type === 'CLUB'
                   ? <Row label="University">{profile.university}</Row>
                   : <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).numberLabel}>{profile.registration_number || profile.company_details}</Row>}
+                <Row label="Contact person">{profile.contact_name}</Row>
+                <Row label="Phone / WhatsApp">{profile.contact_phone}</Row>
                 <Row label="Plan">{profile.tier === 'PRO' ? 'Pro' : 'Free'}</Row>
                 <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).documentLabel}><DocumentLink href={profile.ssm_document} /></Row>
                 <Row label="Logo"><DocumentLink href={profile.logo} label="View logo" /></Row>
@@ -379,6 +381,14 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                     placeholder={(ORG_TYPES[form.org_type] || ORG_TYPES.COMPANY).numberPlaceholder} />
                 </div>
               )}
+              <div>
+                <label className="field-label" htmlFor="au-contact-name">Contact person</label>
+                <input id="au-contact-name" value={form.contact_name} onChange={set('contact_name')} className="input" />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="au-contact-phone">Phone / WhatsApp</label>
+                <input id="au-contact-phone" type="tel" value={form.contact_phone} onChange={set('contact_phone')} className="input" placeholder="012-345 6789" />
+              </div>
             </div>
           )}
 

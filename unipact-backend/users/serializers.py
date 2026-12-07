@@ -112,8 +112,8 @@ class CompanyProfileSerializer(TermsConsentMixin, NewAccountSerializerMixin, ser
     class Meta:
         model = CompanyProfile
         fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university', 'email', 'password',
-                  'verification_status', 'tier', 'ssm_document', 'logo']
-        read_only_fields = ['verification_status', 'tier']
+                  'verification_status', 'tier', 'ssm_document', 'logo', 'contact_name', 'contact_phone']
+        read_only_fields = ['verification_status', 'tier', 'contact_name', 'contact_phone']
         extra_kwargs = {'registration_number': {'required': False, 'allow_blank': True}}
 
     def validate(self, attrs):
@@ -553,9 +553,16 @@ class AdminStudentEditSerializer(StudentSettingsSerializer):
 class AdminCompanyEditSerializer(CompanySettingsSerializer):
     """Admins may also correct the organisation type and a verified registration number."""
     class Meta(CompanySettingsSerializer.Meta):
-        fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university']
+        fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university',
+                  'contact_name', 'contact_phone']
         read_only_fields = []
         extra_kwargs = {'company_name': {'allow_blank': False}}
+
+    def validate_contact_name(self, value):
+        return value.strip()
+
+    def validate_contact_phone(self, value):
+        return formats.phone_number(value) if value.strip() else ''
 
     def validate_registration_number(self, value):
         return value  # checked against the organisation type in validate()
@@ -602,6 +609,12 @@ class AdminCreateAccountSerializer(serializers.Serializer):
     org_type = serializers.ChoiceField(choices=CompanyProfile.OrgType.choices, default=CompanyProfile.OrgType.COMPANY)
     # Optional here: the admin may not have it yet, and the client can add it in their settings
     registration_number = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    # The person UniPact talks to, for a client the team signs up from a WhatsApp chat or a call
+    contact_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    contact_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    # Off for a client who only wants UniPact to handle everything: no "set your password" email for now.
+    # The admin can send it later from the account's details.
+    send_invitation = serializers.BooleanField(default=True)
 
     REQUIRED = {
         User.Role.STUDENT: {'full_name': "Enter the student's full name.", 'university': 'Choose their university.'},
@@ -616,6 +629,9 @@ class AdminCreateAccountSerializer(serializers.Serializer):
 
     def validate_skills(self, value):
         return clean_skills(value)
+
+    def validate_contact_phone(self, value):
+        return formats.phone_number(value) if value.strip() else ''
 
     def validate(self, attrs):
         missing = {field: [message] for field, message in self.REQUIRED[attrs['role']].items() if not str(attrs.get(field) or '').strip()}

@@ -17,7 +17,7 @@ from .invoices import request_bank_transfer, settle_invoices, render_invoice_pdf
 from .services import MockStripeService
 from unipact_backend import notifications
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from datetime import timedelta
@@ -330,8 +330,10 @@ class AdminRecordPayoutView(APIView):
 
 class AdminRecordClientPaymentView(APIView):
     """Records a client's project-fee payment an admin received outside the card checkout - bank
-    transfer, or instalments for a MANUAL-billing client - so it funds the project's escrow."""
+    transfer, or instalments for a MANUAL-billing client - so it funds the project's escrow. Takes the
+    transfer slip as an optional "receipt" file and the day the money arrived as "paid_on" (default today)."""
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def post(self, request, campaign_id):
         if request.user.role != User.Role.ADMIN:
@@ -350,6 +352,28 @@ class AdminRecordClientPaymentView(APIView):
         if not reference:
             return Response({"error": "The bank or DuitNow reference for this payment is required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        paid_at = timezone.now()
+        paid_on = str(request.data.get('paid_on') or '').strip()
+        if paid_on:
+            from datetime import date, datetime, time
+            try:
+                day = date.fromisoformat(paid_on)
+            except ValueError:
+                return Response({"error": "Enter the payment date like 2026-12-31."}, status=status.HTTP_400_BAD_REQUEST)
+            if day > timezone.localdate():
+                return Response({"error": "The payment date can't be in the future."}, status=status.HTTP_400_BAD_REQUEST)
+            if day != timezone.localdate():
+                paid_at = timezone.make_aware(datetime.combine(day, time(12)))
+
+        receipt = request.FILES.get('receipt')
+        if receipt:
+            from unipact_backend.validators import validate_document_upload
+            try:
+                validate_document_upload(receipt, 'Receipt')
+            except ValidationError as exc:
+                return Response({"error": ' '.join(str(m) for m in (exc.detail if isinstance(exc.detail, list) else [exc.detail]))},
+                                status=status.HTTP_400_BAD_REQUEST)
+
         with db_transaction.atomic():
             campaign = get_object_or_404(Campaign.objects.select_for_update().select_related('company'), pk=campaign_id)
             outstanding = campaign.budget - paid_project_fees(campaign)
@@ -366,7 +390,8 @@ class AdminRecordClientPaymentView(APIView):
                 status=Transaction.Status.SUCCESS,
                 reference=reference,
                 provider=Transaction.Provider.MANUAL,
-                paid_at=timezone.now(),
+                paid_at=paid_at,
+                receipt=receipt,
             )
             settle_invoices(campaign)
             # The client already confirmed their team when they asked to pay by bank transfer (that is what
@@ -400,6 +425,19 @@ class AdminRecordClientPaymentView(APIView):
             "outstanding": outstanding - amount,
             "project_started": started,
         }, status=status.HTTP_201_CREATED)
+
+
+class PaymentReceiptView(APIView):
+    """GET: the transfer slip an admin attached to a client payment, for admins and the paying client.
+    Redirects to the stored file (a short-lived private link when files are in cloud storage)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, transaction_id):
+        tx = get_object_or_404(Transaction.objects.select_related('company'), pk=transaction_id)
+        is_owner = request.user.role == User.Role.COMPANY and tx.company.user_id == request.user.id
+        if not (request.user.role == User.Role.ADMIN or is_owner) or not tx.receipt:
+            raise NotFound()
+        return HttpResponseRedirect(tx.receipt.url)
 
 
 # ------------------------------------------------------------------
