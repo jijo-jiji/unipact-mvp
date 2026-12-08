@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, Briefcase, CheckCircle2, FolderPlus, GraduationCap, Loader2, Mail, UserPlus } from 'lucide-react';
+import { AlertCircle, Briefcase, CheckCircle2, Copy, FolderPlus, GraduationCap, Loader2, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import api from '../api/client';
 import Modal from './Modal';
 import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, ORG_TYPES } from '../utils/constants';
@@ -8,6 +8,7 @@ import { getErrorMessage } from '../utils/format';
 const TYPES = [
   { role: 'STUDENT', label: 'Student', icon: GraduationCap },
   { role: 'COMPANY', label: 'Client', icon: Briefcase },
+  { role: 'ADMIN', label: 'Team', icon: ShieldCheck },
 ];
 
 const EMPTY = {
@@ -19,6 +20,7 @@ const EMPTY = {
 const REQUIRED = {
   STUDENT: { full_name: "Enter the student's full name.", email: 'Enter their email address.', university: 'Choose their university.' },
   COMPANY: { company_name: 'Enter their name.', email: 'Enter their email address.' },
+  ADMIN: { full_name: 'Enter their name.', email: 'Enter their email address.' },
 };
 
 // The first message the server gave for each field, so it can sit under that field
@@ -39,6 +41,17 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  // A team member's set-password link, for sending privately (e.g. on WhatsApp) if the email doesn't arrive
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(created.invitation_link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   const set = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -51,6 +64,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
     setErrors({});
     setError('');
     setCreated(null);
+    setCopied(false);
   };
 
   const close = () => {
@@ -71,7 +85,9 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
     if (Object.keys(missing).length) return setErrors(missing);
     setBusy(true);
     setErrors({});
-    const payload = role === 'STUDENT'
+    const payload = role === 'ADMIN'
+      ? { role, email: form.email.trim(), full_name: form.full_name.trim() }
+      : role === 'STUDENT'
       ? {
           role, email: form.email.trim(), verified: form.verified, full_name: form.full_name.trim(),
           university: form.university.trim(), major: form.major.trim(), domain_focus: form.domain_focus,
@@ -102,7 +118,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
 
   return (
     <Modal isOpen={isOpen} onClose={close} dismissible={!busy} maxWidth="max-w-xl" icon={<UserPlus size={20} />}
-      title="Create an account" subtitle="For a student or a client (company, NGO or student club) you've already spoken to.">
+      title="Create an account" subtitle="For a student or a client (company, NGO or student club) you've already spoken to, or a new UniPact team member.">
       {created ? (
         <div className="text-center py-2">
           <span className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4"><CheckCircle2 size={28} /></span>
@@ -112,6 +128,14 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
               ? <>No email sent yet. When they want to log in, open their account and send the invitation.</>
               : <>We&apos;ve emailed <strong className="text-[#0A1748]">{created.email}</strong> a link to set their password. It works for 7 days.</>}
           </p>
+          {created.invitation_link && (
+            <div className="mt-4 text-left rounded-lg border border-[rgba(10,23,72,0.12)] bg-[#F5F7FC] p-3 text-sm">
+              <p className="text-[#5B6478]">If the email doesn&apos;t arrive, copy their one-time link and send it to them privately, for example on WhatsApp. Anyone with the link can set the password, so send it only to them.</p>
+              <button type="button" onClick={copyLink} className="btn-secondary btn-sm mt-2">
+                <Copy size={14} /> {copied ? 'Link copied' : 'Copy their link'}
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap justify-center gap-3 mt-6">
             {created.role === 'COMPANY' && onPostProject ? (
               <>
@@ -123,13 +147,15 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
             ) : (
               <button type="button" onClick={startAgain} className="btn-primary"><UserPlus size={15} /> Create another</button>
             )}
-            <button type="button" onClick={() => { const id = created.id; startAgain(); onView?.(id); }} className="btn-secondary">View account</button>
+            {created.role !== 'ADMIN' && (
+              <button type="button" onClick={() => { const id = created.id; startAgain(); onView?.(id); }} className="btn-secondary">View account</button>
+            )}
             <button type="button" onClick={close} className="btn-secondary">Done</button>
           </div>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <div role="group" aria-label="Account type" className="grid grid-cols-2 p-1 rounded-lg bg-[#F5F7FC] border border-[rgba(10,23,72,0.12)]">
+          <div role="group" aria-label="Account type" className="grid grid-cols-3 p-1 rounded-lg bg-[#F5F7FC] border border-[rgba(10,23,72,0.12)]">
             {TYPES.map(({ role: value, label, icon }) => (
               <button
                 key={value}
@@ -147,7 +173,24 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
 
           {error && <div className="alert-error" role="alert"><AlertCircle size={16} className="shrink-0 mt-0.5" /> <span>{error}</span></div>}
 
-          {role === 'STUDENT' ? (
+          {role === 'ADMIN' ? (
+            <>
+              <div>
+                <label className="field-label" htmlFor="ca-name">Name</label>
+                <input id="ca-name" required value={form.full_name} onChange={set('full_name')} className="input" placeholder="Naqiib" autoComplete="off" />
+                {fieldError('full_name')}
+              </div>
+              <div>
+                <label className="field-label" htmlFor="ca-email">Email they&apos;ll log in with</label>
+                <input id="ca-email" type="email" required value={form.email} onChange={set('email')} className="input" placeholder="name@unipact.com.my" autoComplete="off" />
+                {fieldError('email')}
+              </div>
+              <p className="flex items-start gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">
+                <ShieldCheck size={16} className="shrink-0 mt-0.5" />
+                <span>Team members get the full admin hub: every user, payment and payout, plus the Outreach page. Add only people who work for UniPact.</span>
+              </p>
+            </>
+          ) : role === 'STUDENT' ? (
             <>
               <div>
                 <label className="field-label" htmlFor="ca-name">Full name</label>
@@ -240,6 +283,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
             </>
           )}
 
+          {role !== 'ADMIN' && (
           <label className="flex items-start gap-3 p-3 rounded-lg border border-[rgba(10,23,72,0.12)] bg-[#F5F7FC] cursor-pointer text-sm">
             <input type="checkbox" checked={form.verified} onChange={set('verified')} className="mt-0.5 w-5 h-5 shrink-0 accent-[#00AEEF]" />
             <span>
@@ -247,6 +291,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
               <span className="block text-[#5B6478]">You&apos;ve already checked who they are, so they skip the verification queue. Untick to review them there first.</span>
             </span>
           </label>
+          )}
 
           {role === 'COMPANY' && (
             <label className="flex items-start gap-3 p-3 rounded-lg border border-[rgba(10,23,72,0.12)] bg-[#F5F7FC] cursor-pointer text-sm">
@@ -258,7 +303,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
             </label>
           )}
 
-          {(role === 'STUDENT' || form.send_invitation) && (
+          {(role !== 'COMPANY' || form.send_invitation) && (
             <p className="flex items-start gap-2 text-xs text-[#5B6478]">
               <Mail size={14} className="shrink-0 mt-px text-[#00729F]" />
               We&apos;ll email them a link to set their own password and accept the terms. It works for 7 days, and you never see their password.

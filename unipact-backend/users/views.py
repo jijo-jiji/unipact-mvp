@@ -1272,6 +1272,9 @@ class AdminCreateAccountView(views.APIView):
         data = serializer.validated_data
         email, role, verified = data['email'], data['role'], data['verified']
 
+        if role == User.Role.ADMIN:
+            return self.create_team_member(request, data)
+
         with transaction.atomic():
             user = User.objects.create_user(
                 username=email, email=email, password=None, role=role,  # no password: an unusable one
@@ -1309,6 +1312,23 @@ class AdminCreateAccountView(views.APIView):
         return Response({"id": user.id, "email": user.email, "role": user.role, "name": name, "invitation_sent": invited},
                         status=status.HTTP_201_CREATED)
 
+    def create_team_member(self, request, data):
+        """A co-founder or team member: full admin access, no profile. The set-password link is also returned, so
+        the admin who creates the account can pass it on privately if the email doesn't arrive."""
+        email, name = data['email'], data['full_name'].strip()
+        first, _, last = name.partition(' ')
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=email, email=email, password=None, role=User.Role.ADMIN,  # no password until the link is used
+                first_name=first[:150], last_name=last[:150], is_verified=True,
+            )
+            path = invitation_path(user)
+            notifications.account_invitation(user, path)
+        log_event(SystemLog.Category.SECURITY, SystemLog.Level.WARNING,
+                  f"Admin {request.user.email} added a team member with full admin access: {name} ({email})")
+        return Response({"id": user.id, "email": user.email, "role": user.role, "name": name, "invitation_sent": True,
+                         "invitation_link": notifications.site_url(path)}, status=status.HTTP_201_CREATED)
+
 
 class AdminResendInvitationView(views.APIView):
     """Sends the "set your password" email again, for an account whose owner hasn't used it yet."""
@@ -1317,7 +1337,7 @@ class AdminResendInvitationView(views.APIView):
     def post(self, request, user_id):
         if request.user.role != User.Role.ADMIN:
             raise exceptions.PermissionDenied("Admin access required.")
-        user = get_object_or_404(User, pk=user_id, role__in=[User.Role.STUDENT, User.Role.COMPANY])
+        user = get_object_or_404(User, pk=user_id, role__in=[User.Role.STUDENT, User.Role.COMPANY, User.Role.ADMIN])
         if user.has_usable_password():
             return Response({"error": "They've already set a password, so there's no invitation to resend."},
                             status=status.HTTP_400_BAD_REQUEST)

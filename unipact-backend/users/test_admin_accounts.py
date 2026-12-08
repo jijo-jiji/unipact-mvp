@@ -51,6 +51,35 @@ class AdminCreateAccountTests(APITestCase):
         self.assertIn('/welcome?token=', mail.outbox[0].body)
         self.assertTrue(SystemLog.objects.filter(message__contains='created a student account: Aina Sofea').exists())
 
+    def test_admin_adds_a_team_member_with_full_admin_access(self):
+        res = self.create(role='ADMIN', email='Partner@Example.test', full_name='Nur Aina')
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        user = User.objects.get(email='partner@example.test')
+        self.assertEqual((user.role, user.first_name, user.last_name), ('ADMIN', 'Nur', 'Aina'))
+        self.assertFalse(user.has_usable_password(), 'the admin must never know the password')
+        self.assertFalse(user.is_superuser or user.is_staff, 'the hub is enough; no Django admin site')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('UniPact team', mail.outbox[0].body)
+        # The same link, for passing on privately if the email doesn't arrive
+        token = invite_token(mail.outbox[0])
+        self.assertIn(token.split(':')[0], res.data['invitation_link'])
+
+        # They choose a password (12+ characters for admins) and land in the admin hub
+        short = self.client.post(reverse('account_invitation_accept'), {'token': token, 'password': 'Short-Pass1', 'accept_terms': True}, format='json')
+        self.assertEqual(short.status_code, 400)
+        self.client.force_authenticate(None)
+        ok = self.client.post(reverse('account_invitation_accept'), {'token': token, 'password': 'Correct-Horse-Battery-42', 'accept_terms': True}, format='json')
+        self.assertEqual(ok.status_code, 200, ok.data)
+        self.assertEqual(ok.data['user']['role'], 'ADMIN')
+
+    def test_a_team_member_needs_a_name_and_only_admins_can_add_one(self):
+        self.assertEqual(self.create(role='ADMIN', email='x@example.test').status_code, 400)
+        student = User.objects.create_user(username='s@example.test', email='s@example.test', password=STRONG, role=User.Role.STUDENT)
+        self.client.force_authenticate(student)
+        self.assertEqual(self.create(role='ADMIN', email='y@example.test', full_name='Sneaky').status_code, 403)
+        self.assertFalse(User.objects.filter(role='ADMIN').exclude(pk=self.admin.pk).exists())
+
     def test_admin_creates_a_company(self):
         res = self.create(role='COMPANY', email='ops@kedai.my', company_name='Kedai Kopi Sdn Bhd', company_details='202401099999')
 
@@ -86,8 +115,9 @@ class AdminCreateAccountTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('email', res.data)
 
-    def test_only_students_and_companies(self):
-        for role in ('CLUB', 'ADMIN'):
+    def test_clubs_sign_up_themselves(self):
+        # Team members (ADMIN) can be added here now; clubs still sign up on their own (SRS v2.2.1)
+        for role in ('CLUB',):
             res = self.create(role=role, email=f'{role.lower()}@x.my', company_name='X', full_name='X', university='X')
             self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, role)
         self.assertEqual(User.objects.count(), 1)

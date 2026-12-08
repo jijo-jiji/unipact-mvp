@@ -591,9 +591,10 @@ class AdminClubEditSerializer(ClubSettingsSerializer):
 
 
 class AdminCreateAccountSerializer(serializers.Serializer):
-    """An account an admin sets up for a student or a company. No password: its owner picks one from the
-    emailed link. Clubs sign up themselves (SRS v2.2.1)."""
-    role = serializers.ChoiceField(choices=[User.Role.STUDENT, User.Role.COMPANY])
+    """An account an admin sets up for a student, a company or a team member. No password: its owner picks one
+    from the emailed link. Clubs sign up themselves (SRS v2.2.1)."""
+    # ADMIN: a UniPact team member (co-founder), with full access to the admin hub
+    role = serializers.ChoiceField(choices=[User.Role.STUDENT, User.Role.COMPANY, User.Role.ADMIN])
     email = serializers.EmailField()
     # Admins usually create accounts for people they have already checked, so these start verified
     verified = serializers.BooleanField(default=True)
@@ -619,6 +620,7 @@ class AdminCreateAccountSerializer(serializers.Serializer):
     REQUIRED = {
         User.Role.STUDENT: {'full_name': "Enter the student's full name.", 'university': 'Choose their university.'},
         User.Role.COMPANY: {'company_name': "Enter the company's name."},
+        User.Role.ADMIN: {'full_name': "Enter their name."},
     }
 
     def validate_email(self, value):

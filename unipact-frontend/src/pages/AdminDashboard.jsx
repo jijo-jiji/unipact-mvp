@@ -1583,7 +1583,8 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
           initialRole={entityFilters.role === 'COMPANY' ? 'COMPANY' : 'STUDENT'}
           onClose={() => setCreateAccountOpen(false)}
           onCreated={(account) => {
-            // Show the new account in its own type's list
+            // Show the new account in its own type's list (team members aren't listed in the Users tab)
+            if (account.role === 'ADMIN') return;
             if (account.role !== entityFilters.role) updateFilters({ role: account.role, rank: '', tier: '', search: '' });
             else fetchEntities();
           }}
