@@ -159,7 +159,7 @@ class SyncView(APIView):
 
 class SyncItemsView(SyncView):
     """PUT the vault's full list of open messages. New keys are created, open ones updated, open ones that
-    are missing are withdrawn; sent, stopped and withdrawn items are never changed."""
+    are missing are withdrawn, withdrawn ones that are listed again reopen; sent and stopped items never change."""
 
     def put(self, request):
         items = request.data.get('items') if isinstance(request.data, dict) else None
@@ -190,11 +190,15 @@ class SyncItemsView(SyncView):
                 if item is None:
                     OutreachItem.objects.create(**data)
                     created += 1
-                elif item.status == Status.OPEN:
+                elif item.status in (Status.OPEN, Status.WITHDRAWN):
+                    # A withdrawn message the vault lists again (e.g. after a bad read of the queue) comes back
                     changed = [f for f, v in data.items() if getattr(item, f) != v]
+                    for field in changed:
+                        setattr(item, field, data[field])
+                    if item.status == Status.WITHDRAWN:
+                        item.status = Status.OPEN
+                        changed.append('status')
                     if changed:
-                        for field in changed:
-                            setattr(item, field, data[field])
                         item.save(update_fields=changed + ['updated_at'])
                         updated += 1
             withdrawn = (OutreachItem.objects.filter(status=Status.OPEN).exclude(key__in=list(seen))

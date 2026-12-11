@@ -107,6 +107,13 @@ class SyncTests(OutreachTestCase):
         again = self.sync('put', 'outreach_sync_items', body).json()
         self.assertEqual((again['created'], again['updated'], again['withdrawn']), (0, 0, 0))
 
+    def test_a_withdrawn_item_listed_again_reopens(self):
+        make_item('lead:back', status=Status.WITHDRAWN, message='Old')
+        data = self.sync('put', 'outreach_sync_items', {'items': [item_data('lead:back', message='New')]}).json()
+        self.assertEqual(data['updated'], 1)
+        item = OutreachItem.objects.get(key='lead:back')
+        self.assertEqual((item.status, item.message), (Status.OPEN, 'New'))
+
     def test_invalid_items_are_skipped_and_reported_the_rest_are_saved(self):
         kept = make_item('lead:bad-now')
         body = {'items': [
