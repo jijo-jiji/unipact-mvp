@@ -127,7 +127,7 @@ const QuotationCard = ({ campaign, onChanged, onAgreementRequired }) => {
                 <label className="field-label" htmlFor="q-name">Your full name</label>
                 <input id="q-name" required minLength={3} value={name} onChange={(e) => setName(e.target.value)} className="input" autoComplete="name" />
               </div>
-              {campaign.company_org_type !== 'CLUB' && (<>
+              {!['CLUB', 'INDIVIDUAL'].includes(campaign.company_org_type) && (<>
               <div>
                 <label className="field-label" htmlFor="q-po">Purchase order (PO) number (optional)</label>
                 <input id="q-po" value={poNumber} onChange={(e) => setPoNumber(e.target.value)} className="input font-mono" placeholder="PO-2026-0042" />

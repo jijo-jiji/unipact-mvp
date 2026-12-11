@@ -39,6 +39,9 @@ class CompanyProfile(models.Model):
         # A university student club or society hiring UniPact students (not the CLUB role, which is the
         # postponed SRS v2.2.1 club sponsorship side). Clubs have no SSM or ROS number.
         CLUB = 'CLUB', _('Student club / society')
+        # A person hiring students for a private job (a birthday party, a wedding, a family event). No SSM,
+        # ROS or university: UniPact's admins sign them up themselves, so they don't register on their own.
+        INDIVIDUAL = 'INDIVIDUAL', _('Individual (private client)')
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='company_profile')
     company_name = models.CharField(max_length=255)

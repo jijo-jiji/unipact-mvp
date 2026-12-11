@@ -539,7 +539,7 @@ const SettingsPage = () => {
                           <input id="c-uni" required list="settings-universities-client" value={profile.university} onChange={set('university')} className="input" />
                           <datalist id="settings-universities-client">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
                         </div>
-                      ) : (
+                      ) : orgType === 'INDIVIDUAL' ? null : (
                         <div>
                           <label className="field-label" htmlFor="c-ssm">{orgCopy.numberLabel}</label>
                           <input id="c-ssm" value={profile.registration_number} onChange={set('registration_number')} placeholder={orgCopy.numberPlaceholder}

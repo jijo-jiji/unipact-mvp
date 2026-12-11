@@ -211,3 +211,46 @@ class ConciergeClientTests(APITestCase):
         CompanyProfile.objects.create(user=other, company_name='Other')
         self.client.force_authenticate(other)
         self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class IndividualClientTests(APITestCase):
+    """Private clients, e.g. a parent booking a photographer for a birthday party: no company behind them."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(username='ops@unipact.my', email='ops@unipact.my',
+                                                   password='Blue-Kettle-Run-88', role=User.Role.ADMIN)
+        self.client.force_authenticate(self.admin)
+
+    def create(self, **extra):
+        data = {'role': 'COMPANY', 'org_type': 'INDIVIDUAL', 'email': 'aisyah.family@gmail.com',
+                'company_name': 'Puan Aisyah', 'contact_phone': '019-876 5432', 'send_invitation': False, **extra}
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse('admin_create_account'), data, format='json')
+
+    def test_admin_records_a_private_client_with_no_registration_number(self):
+        res = self.create(registration_number='202603205508', verified=False)
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        profile = CompanyProfile.objects.get()
+        self.assertEqual((profile.org_type, profile.company_name, profile.registration_number), ('INDIVIDUAL', 'Puan Aisyah', ''))
+        # A personal Gmail is normal for a private client, so it isn't flagged high risk
+        self.assertEqual(profile.verification_status, 'PENDING_REVIEW')
+
+    def test_their_birthday_shoot_is_posted_and_listed_as_an_individual(self):
+        user_id = self.create().data['id']
+        res = self.client.post(reverse('campaign_list_create'), {
+            'client_user_id': user_id, 'title': "Adam's 5th birthday photos", 'description': 'Party at home, 3pm to 6pm',
+            'type': 'DIGITAL_MARKETING', 'budget': '450.00'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        listed = self.client.get(reverse('admin_entities'), {'role': 'COMPANY'}).data['results'][0]
+        self.assertEqual(listed['details'], 'Individual')
+
+    def test_people_cannot_sign_themselves_up_as_a_private_client(self):
+        self.client.force_authenticate(None)
+        res = self.client.post(reverse('register_company'), {
+            'email': 'me@gmail.com', 'password': 'Blue-Kettle-Run-88', 'company_name': 'Me', 'org_type': 'INDIVIDUAL',
+            'accept_terms': True}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('org_type', res.data)
+        self.assertFalse(User.objects.filter(email='me@gmail.com').exists())

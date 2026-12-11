@@ -643,7 +643,8 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
                               {entity.university && ` · ${entity.university}`}
                               {entity.type === 'STUDENT' && entity.domain_focus && ` · ${domainLabel(entity.domain_focus)}`}
                               {entity.type === 'COMPANY' && entity.org_type === 'CLUB' && ' · Student club'}
-                              {entity.type === 'COMPANY' && entity.org_type !== 'CLUB' && (entity.registration_number || entity.company_details) && ` · ${entity.org_type === 'NGO' ? 'NGO, ROS' : 'SSM'} ${entity.registration_number || entity.company_details}`}
+                              {entity.type === 'COMPANY' && entity.org_type === 'INDIVIDUAL' && ' · Individual (private client)'}
+                              {entity.type === 'COMPANY' && !['CLUB', 'INDIVIDUAL'].includes(entity.org_type) && (entity.registration_number || entity.company_details) && ` · ${entity.org_type === 'NGO' ? 'NGO, ROS' : 'SSM'} ${entity.registration_number || entity.company_details}`}
                               {entity.type === 'COMPANY' && entity.org_type === 'NGO' && !entity.ssm_document && ' · ROS certificate not uploaded yet'}
                               {entity.type === 'COMPANY' && entity.org_type === 'CLUB' && !entity.ssm_document && ' · signed proposal not uploaded yet'}
                             </div>

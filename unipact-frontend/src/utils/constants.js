@@ -79,6 +79,12 @@ export const ORG_TYPES = {
     label: 'Student club', choiceLabel: 'A student club', nameLabel: 'Club or society name', namePlaceholder: 'UTM Robotics Club',
     numberLabel: null, documentLabel: 'Signed project proposal (advisor and deputy dean)',
   },
+  // A person booking students for a private job (birthday party, wedding, family event). UniPact's admins
+  // set these up, so it isn't offered on the public sign-up form.
+  INDIVIDUAL: {
+    label: 'Individual', choiceLabel: 'A private individual (birthday, wedding, event)', nameLabel: 'Full name',
+    namePlaceholder: 'Puan Aisyah binti Ahmad', numberLabel: null, documentLabel: null, adminOnly: true,
+  },
 };
 export const orgTypeLabel = (orgType) => (ORG_TYPES[orgType] || ORG_TYPES.COMPANY).label;
 

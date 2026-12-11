@@ -9,8 +9,8 @@ from unipact_backend.validators import validate_document_upload, validate_image_
 
 def clean_registration(org_type, number):
     """A company gives its SSM number and an NGO its ROS number. A student club has neither (its proof is a
-    proposal signed by its advisor and deputy dean), so it keeps no number."""
-    if org_type == CompanyProfile.OrgType.CLUB:
+    proposal signed by its advisor and deputy dean), and nor does a private individual, so they keep no number."""
+    if org_type in (CompanyProfile.OrgType.CLUB, CompanyProfile.OrgType.INDIVIDUAL):
         return ''
     check = formats.ros_number if org_type == CompanyProfile.OrgType.NGO else formats.ssm_number
     try:
@@ -121,6 +121,9 @@ class CompanyProfileSerializer(TermsConsentMixin, NewAccountSerializerMixin, ser
         # A company has a 12-digit SSM number, an NGO a ROS (KDN) number such as PPM-011-10-25022025,
         # and a student club its university instead
         org_type = attrs.get('org_type', CompanyProfile.OrgType.COMPANY)
+        if org_type == CompanyProfile.OrgType.INDIVIDUAL:
+            # Private clients are set up by UniPact's admins (see AdminCreateAccountSerializer)
+            raise serializers.ValidationError({'org_type': ['Contact UniPact to book students for a private event.']})
         attrs['registration_number'] = clean_registration(org_type, attrs.get('registration_number'))
         attrs['university'] = clean_club_university(org_type, attrs.get('university'))
         return attrs
@@ -314,7 +317,8 @@ class AdminEntityListSerializer(serializers.ModelSerializer):
         elif obj.role == User.Role.COMPANY and hasattr(obj, 'company_profile'):
             # Which kind of client: a company, an NGO or a student club, with its number or university
             profile = obj.company_profile
-            kind = {CompanyProfile.OrgType.NGO: 'NGO', CompanyProfile.OrgType.CLUB: 'Student club'}.get(profile.org_type, 'Company')
+            kind = {CompanyProfile.OrgType.NGO: 'NGO', CompanyProfile.OrgType.CLUB: 'Student club',
+                    CompanyProfile.OrgType.INDIVIDUAL: 'Individual'}.get(profile.org_type, 'Company')
             extra = profile.university if profile.org_type == CompanyProfile.OrgType.CLUB else profile.registration_number
             return f"{kind} · {extra}" if extra else kind
         elif obj.role == User.Role.STUDENT and hasattr(obj, 'student_profile'):
@@ -575,7 +579,7 @@ class AdminCompanyEditSerializer(CompanySettingsSerializer):
         if {'registration_number', 'org_type', 'university'} & set(attrs):
             org_type = attrs.get('org_type', self.instance.org_type)
             number = attrs.get('registration_number', self.instance.registration_number)
-            if number or org_type == CompanyProfile.OrgType.CLUB:
+            if number or org_type in (CompanyProfile.OrgType.CLUB, CompanyProfile.OrgType.INDIVIDUAL):
                 attrs['registration_number'] = clean_registration(org_type, number)
             attrs['university'] = clean_club_university(org_type, attrs.get('university', self.instance.university))
         return attrs

@@ -96,7 +96,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
       : {
           role, email: form.email.trim(), verified: form.verified, company_name: form.company_name.trim(),
           company_details: form.company_details.trim(), org_type: form.org_type,
-          registration_number: form.org_type === 'CLUB' ? '' : form.registration_number.trim(),
+          registration_number: ['CLUB', 'INDIVIDUAL'].includes(form.org_type) ? '' : form.registration_number.trim(),
           university: form.org_type === 'CLUB' ? form.university.trim() : '',
           contact_name: form.contact_name.trim(), contact_phone: form.contact_phone.trim(),
           send_invitation: form.send_invitation,
@@ -250,7 +250,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                     <datalist id="ca-club-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
                     {fieldError('university')}
                   </div>
-                ) : (
+                ) : form.org_type === 'INDIVIDUAL' ? null : (
                   <div>
                     <label className="field-label" htmlFor="ca-number">{ORG_TYPES[form.org_type].numberLabel} <span className="font-normal text-[#5B6478]">(optional)</span></label>
                     <input id="ca-number" value={form.registration_number} onChange={set('registration_number')} className="input font-mono"

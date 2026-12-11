@@ -80,7 +80,7 @@ const CompanyRegister = () => {
           <fieldset>
             <legend className="field-label">I&apos;m signing up for</legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup">
-              {Object.keys(ORG_TYPES).map((key) => (
+              {Object.keys(ORG_TYPES).filter((key) => !ORG_TYPES[key].adminOnly).map((key) => (
                 <label key={key} className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer text-sm font-semibold ${orgType === key ? 'border-[#00AEEF] bg-[#00AEEF]/5 text-[#0090C6]' : 'border-[rgba(10,23,72,0.15)] bg-white'}`}>
                   <input type="radio" name="org_type" value={key} checked={orgType === key} onChange={() => setOrgType(key)} className="accent-[#00AEEF]" />
                   {ORG_TYPES[key].choiceLabel}

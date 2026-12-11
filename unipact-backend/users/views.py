@@ -1299,7 +1299,8 @@ class AdminCreateAccountView(views.APIView):
                     contact_name=(data.get('contact_name') or '').strip(), contact_phone=data.get('contact_phone') or '',
                     verification_status=CompanyProfile.VerificationStatus.VERIFIED if verified
                     else CompanyProfile.VerificationStatus.HIGH_RISK
-                    if is_public_domain(email) and data['org_type'] != CompanyProfile.OrgType.CLUB
+                    # A person's own Gmail is normal for a private client, so it isn't a warning sign
+                    if is_public_domain(email) and data['org_type'] not in (CompanyProfile.OrgType.CLUB, CompanyProfile.OrgType.INDIVIDUAL)
                     else CompanyProfile.VerificationStatus.PENDING_REVIEW,
                 )
             invited = data['send_invitation']

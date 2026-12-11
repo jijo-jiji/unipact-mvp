@@ -232,17 +232,20 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
           )}
 
           {detail.role === 'COMPANY' && profile && (
-            <Section title="Company profile">
+            <Section title="Client profile">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                 <Row label="Type">{orgTypeLabel(profile.org_type)}</Row>
                 <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).nameLabel}>{profile.company_name}</Row>
-                {profile.org_type === 'CLUB'
-                  ? <Row label="University">{profile.university}</Row>
-                  : <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).numberLabel}>{profile.registration_number || profile.company_details}</Row>}
+                {profile.org_type === 'CLUB' && <Row label="University">{profile.university}</Row>}
+                {!['CLUB', 'INDIVIDUAL'].includes(profile.org_type) && (
+                  <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).numberLabel}>{profile.registration_number || profile.company_details}</Row>
+                )}
                 <Row label="Contact person">{profile.contact_name}</Row>
                 <Row label="Phone / WhatsApp">{profile.contact_phone}</Row>
                 <Row label="Plan">{profile.tier === 'PRO' ? 'Pro' : 'Free'}</Row>
-                <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).documentLabel}><DocumentLink href={profile.ssm_document} /></Row>
+                {profile.org_type !== 'INDIVIDUAL' && (
+                  <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).documentLabel}><DocumentLink href={profile.ssm_document} /></Row>
+                )}
                 <Row label="Logo"><DocumentLink href={profile.logo} label="View logo" /></Row>
               </dl>
             </Section>
@@ -374,7 +377,7 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                   <input id="au-club-uni" required list="au-club-universities" value={form.university} onChange={set('university')} className="input" />
                   <datalist id="au-club-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
                 </div>
-              ) : (
+              ) : form.org_type === 'INDIVIDUAL' ? null : (
                 <div>
                   <label className="field-label" htmlFor="au-ssm">{(ORG_TYPES[form.org_type] || ORG_TYPES.COMPANY).numberLabel}</label>
                   <input id="au-ssm" value={form.registration_number} onChange={set('registration_number')} className="input font-mono"
