@@ -41,8 +41,8 @@ const profileFromUser = (user) => {
   if (user?.role === 'COMPANY') {
     const p = user.company_profile || {};
     return p.org_type === 'CLUB'
-      ? { company_name: p.company_name || '', company_details: p.company_details || '', university: p.university || '' }
-      : { company_name: p.company_name || '', company_details: p.company_details || '', registration_number: p.registration_number || '' };
+      ? { company_name: p.company_name || '', company_details: p.company_details || '', address: p.address || '', university: p.university || '' }
+      : { company_name: p.company_name || '', company_details: p.company_details || '', address: p.address || '', registration_number: p.registration_number || '' };
   }
   if (user?.role === 'CLUB' && user.club_profile) {
     const p = user.club_profile;
@@ -532,6 +532,10 @@ const SettingsPage = () => {
                       <div>
                         <label className="field-label" htmlFor="c-name">{orgCopy.nameLabel}</label>
                         <input id="c-name" required value={profile.company_name} onChange={set('company_name')} className="input" autoComplete="organization" />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="c-address">Address <span className="font-normal text-[#5B6478]">(optional, printed on your quotations and invoices)</span></label>
+                        <textarea id="c-address" rows={2} value={profile.address} onChange={set('address')} className="input" autoComplete="street-address" />
                       </div>
                       {orgType === 'CLUB' ? (
                         <div>

@@ -14,7 +14,7 @@ const TYPES = [
 const EMPTY = {
   email: '', full_name: '', university: '', major: '', domain_focus: 'SOFTWARE_DEV', skills: '',
   company_name: '', company_details: '', org_type: 'COMPANY', registration_number: '', verified: true,
-  contact_name: '', contact_phone: '', send_invitation: true,
+  contact_name: '', contact_phone: '', address: '', send_invitation: true,
 };
 
 const REQUIRED = {
@@ -98,7 +98,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
           company_details: form.company_details.trim(), org_type: form.org_type,
           registration_number: ['CLUB', 'INDIVIDUAL'].includes(form.org_type) ? '' : form.registration_number.trim(),
           university: form.org_type === 'CLUB' ? form.university.trim() : '',
-          contact_name: form.contact_name.trim(), contact_phone: form.contact_phone.trim(),
+          contact_name: form.contact_name.trim(), contact_phone: form.contact_phone.trim(), address: form.address.trim(),
           send_invitation: form.send_invitation,
         };
     try {
@@ -277,8 +277,13 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                 </div>
               </div>
               <div>
+                <label className="field-label" htmlFor="ca-address">Address <span className="font-normal text-[#5B6478]">(optional, printed on quotations and invoices)</span></label>
+                <textarea id="ca-address" rows={2} value={form.address} onChange={set('address')} className="input" autoComplete="off" />
+                {fieldError('address')}
+              </div>
+              <div>
                 <label className="field-label" htmlFor="ca-details">Notes <span className="font-normal text-[#5B6478]">(optional)</span></label>
-                <textarea id="ca-details" rows={2} value={form.company_details} onChange={set('company_details')} className="input" placeholder="Address, how we met" />
+                <textarea id="ca-details" rows={2} value={form.company_details} onChange={set('company_details')} className="input" placeholder="How we met" />
               </div>
             </>
           )}

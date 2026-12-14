@@ -95,11 +95,12 @@ const QuotationCard = ({ campaign, onChanged, onAgreementRequired }) => {
         <tbody className="divide-y divide-[rgba(10,23,72,0.06)]">
           {quotation.line_items.map((line, i) => (
             <tr key={i}>
-              <td className="py-1.5 pr-2">{line.description}</td>
+              <td className="py-1.5 pr-2">{line.description}{line.details && <span className="block text-xs text-[#5B6478] whitespace-pre-line">{line.details}</span>}</td>
               <td className="py-1.5 text-right">{Number(line.quantity)}</td>
               <td className="py-1.5 text-right whitespace-nowrap">{formatMoney(Number(line.quantity) * Number(line.unit_price))}</td>
             </tr>
           ))}
+          {Number(quotation.discount) > 0 && <tr><td className="py-1.5" colSpan={2}>Discount</td><td className="py-1.5 text-right whitespace-nowrap">-{formatMoney(quotation.discount)}</td></tr>}
           <tr><td className="pt-2 font-semibold" colSpan={2}>Total (no SST)</td><td className="pt-2 text-right font-heading font-bold text-[#0B1E63]">{formatMoney(quotation.total)}</td></tr>
         </tbody>
       </table>
@@ -109,6 +110,9 @@ const QuotationCard = ({ campaign, onChanged, onAgreementRequired }) => {
           ? `Paid milestone by milestone: ${quotation.milestones.map((m) => `${m.title} (${Number(m.percentage)}%)`).join(', ')}. Each milestone is invoiced and paid before work on it starts.`
           : 'One payment of the full amount before work starts.'}
       </p>
+      {[['Included', quotation.included], ['Not included', quotation.excluded]].filter(([, text]) => text).map(([label, text]) => (
+        <p key={label} className="text-sm whitespace-pre-line"><strong className="block">{label}</strong>{text}</p>
+      ))}
       {quotation.scope_notes && <p className="text-sm whitespace-pre-line bg-[#F5F7FC] rounded-lg p-3">{quotation.scope_notes}</p>}
 
       <div className="flex flex-wrap gap-2">

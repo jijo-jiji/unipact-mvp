@@ -1297,6 +1297,7 @@ class AdminCreateAccountView(views.APIView):
                     org_type=data['org_type'], registration_number=data['registration_number'],
                     university=data['university'],
                     contact_name=(data.get('contact_name') or '').strip(), contact_phone=data.get('contact_phone') or '',
+                    address=(data.get('address') or '').strip(),
                     verification_status=CompanyProfile.VerificationStatus.VERIFIED if verified
                     else CompanyProfile.VerificationStatus.HIGH_RISK
                     # A person's own Gmail is normal for a private client, so it isn't a warning sign

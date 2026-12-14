@@ -61,9 +61,17 @@ Some clients can't pay the whole fee before work starts, for example a company t
 ### Paying by bank transfer
 
 The demo card checkout is **switched off in production** (`MOCK_PAYMENTS_ENABLED`; the API refuses to start if it is on). When a client picks *Pay by bank transfer instead*, or ToyyibPay isn't configured:
-1. **With UniPact's bank details set** (`UNIPACT_BANK_NAME`, `UNIPACT_BANK_ACCOUNT_NAME`, `UNIPACT_BANK_ACCOUNT_NUMBER`), the client is emailed a numbered PDF invoice (`INV-YYYY-NNNNN`) straight away, sees it on the project page and under *Billing*, and the admins get an *Invoice … sent* email naming the reference to look for. Asking again reuses the same invoice; a part payment replaces it with one for the remainder. **Without them**, admins get an *Invoice needed* email and invoice by hand.
+1. **With UniPact's bank details set** (`UNIPACT_BANK_NAME`, `UNIPACT_BANK_ACCOUNT_NAME`, `UNIPACT_BANK_ACCOUNT_NUMBER`), the client is emailed a numbered PDF invoice (`UP-YYYY-NNN`) straight away, sees it on the project page and under *Billing*, and the admins get an *Invoice … sent* email naming the reference to look for. Asking again reuses the same invoice; a part payment replaces it with one for the remainder. **Without them**, admins get an *Invoice needed* email and invoice by hand.
 2. When the transfer lands, open *Admin, Billing & escrow* for the project and record the amount with the bank/DuitNow reference.
 3. Once it is paid in full, the invoice is marked paid and the project **starts automatically** (the client already confirmed their team when the invoice was issued), the students are told it has started, and the client gets a receipt. Milestone approvals then pay out from that escrow.
+
+### Documents and numbering
+
+Quotations, invoices, official receipts and everything under *Admin, Documents* are drawn from UniPact's own templates.
+
+- Quotations and invoices share one series, `UP-YYYY-NNN`. `DOCUMENT_NUMBER_STARTS` (default `UP-2026=101`) sets the first number of a series, so it continues after documents written by hand. Raising it later skips ahead; receipts (`UP-RC`), statements (`UP-SOA`) and the others start at 001. The format is in `.env.example`.
+- `UNIPACT_CONTACT_EMAIL` and `UNIPACT_CONTACT_PHONE` are printed in the header.
+- Documents issued before this keep their old numbers.
 
 
 ---

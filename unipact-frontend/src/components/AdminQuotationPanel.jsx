@@ -7,13 +7,28 @@ import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
 import { downloadQuotation } from '../utils/invoices';
 
 const STATUS_LABELS = { DRAFT: 'Draft', SENT: 'Sent', ACCEPTED: 'Accepted', CHANGES_REQUESTED: 'Changes asked', SUPERSEDED: 'Replaced' };
-const inTwoWeeks = () => new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+const inThirtyDays = () => new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+const emptyLine = () => ({ description: '', details: '', quantity: '1', unit_price: '' });
 const emptyForm = () => ({
-  lines: [{ description: '', quantity: '1', unit_price: '' }],
+  lines: [emptyLine()],
+  discount: '',
   payment_terms: 'SINGLE',
   milestones: [{ title: 'Design', percentage: '40' }, { title: 'Build and launch', percentage: '60' }],
-  valid_until: inTwoWeeks(),
+  valid_until: inThirtyDays(),
+  included: '',
+  excluded: '',
   scope_notes: '',
+  prepared_by: '',
+});
+
+// A revision starts from the quotation it replaces, so only what changed needs typing
+const formFrom = (q) => ({
+  ...emptyForm(),
+  lines: q.line_items.map((l) => ({ ...emptyLine(), ...l })),
+  discount: Number(q.discount) ? q.discount : '',
+  payment_terms: q.payment_terms,
+  ...(q.milestones.length ? { milestones: q.milestones } : {}),
+  included: q.included, excluded: q.excluded, scope_notes: q.scope_notes, prepared_by: q.prepared_by,
 });
 
 // Admins price a project after meeting the client, before matching students: write a quotation, send it,
@@ -38,7 +53,8 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
 
   if (campaign.is_volunteer || campaign.is_match_finalized) return null;
 
-  const total = form ? form.lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0) : 0;
+  const subtotal = form ? form.lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0) : 0;
+  const total = subtotal - (Number(form?.discount) || 0);
   const milestoneTotal = form ? form.milestones.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0) : 0;
   const setLine = (i, field, value) => setForm((f) => ({ ...f, lines: f.lines.map((l, j) => (j === i ? { ...l, [field]: value } : l)) }));
   const setMilestone = (i, field, value) => setForm((f) => ({ ...f, milestones: f.milestones.map((m, j) => (j === i ? { ...m, [field]: value } : m)) }));
@@ -49,10 +65,14 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
       await api.post('/payments/quotations/', {
         campaign_id: campaign.id,
         line_items: form.lines,
+        discount: form.discount,
         payment_terms: form.payment_terms,
         milestones: form.payment_terms === 'MILESTONES' ? form.milestones : [],
         valid_until: form.valid_until,
+        included: form.included,
+        excluded: form.excluded,
         scope_notes: form.scope_notes,
+        prepared_by: form.prepared_by,
         send,
       });
       showToast(send ? 'Quotation sent to the client.' : 'Draft saved.', 'success');
@@ -86,7 +106,7 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
       <div className="flex flex-wrap justify-between items-center gap-2">
         <h3 className="font-semibold flex items-center gap-2"><FileText size={15} className="text-[#00AEEF]" /> Quotation</h3>
         {!form && !accepted && (
-          <button type="button" onClick={() => setForm(emptyForm())} className="btn-secondary btn-sm">
+          <button type="button" onClick={() => setForm(open ? formFrom(open) : emptyForm())} className="btn-secondary btn-sm">
             <Plus size={13} /> {open ? 'Write a revision' : 'New quotation'}
           </button>
         )}
@@ -130,10 +150,11 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
                 <input type="number" min="0.01" step="0.01" value={line.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} aria-label={`Line ${i + 1} quantity`} className="input" />
                 <input type="number" min="0" step="0.01" value={line.unit_price} onChange={(e) => setLine(i, 'unit_price', e.target.value)} placeholder="RM" aria-label={`Line ${i + 1} unit price`} className="input" />
                 <button type="button" onClick={() => setForm((f) => ({ ...f, lines: f.lines.filter((_, j) => j !== i) }))} disabled={form.lines.length === 1} className="p-2 text-[#5B6478] hover:text-red-700 disabled:opacity-30" aria-label="Remove line"><X size={15} /></button>
+                <textarea rows={2} value={line.details} onChange={(e) => setLine(i, 'details', e.target.value)} placeholder="Details, one per line (optional)" aria-label={`Line ${i + 1} details`} className="input col-span-3" />
               </div>
             ))}
             <div className="flex justify-between items-center">
-              <button type="button" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, { description: '', quantity: '1', unit_price: '' }] }))} className="btn-secondary btn-sm"><Plus size={13} /> Add a line</button>
+              <button type="button" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }))} className="btn-secondary btn-sm"><Plus size={13} /> Add a line</button>
               <span className="text-sm">Total <strong className="text-[#0B1E63]">{formatMoney(total)}</strong> <span className="text-xs text-[#5B6478]">(no SST)</span></span>
             </div>
           </div>
@@ -168,10 +189,28 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
               <label className="field-label" htmlFor="q-valid">Valid until</label>
               <input id="q-valid" type="date" value={form.valid_until} onChange={(e) => setForm((f) => ({ ...f, valid_until: e.target.value }))} className="input" />
             </div>
+            <div>
+              <label className="field-label" htmlFor="q-discount">Discount (RM, optional)</label>
+              <input id="q-discount" type="number" min="0" step="0.01" value={form.discount} onChange={(e) => setForm((f) => ({ ...f, discount: e.target.value }))} className="input" />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="q-prepared">Prepared by</label>
+              <input id="q-prepared" value={form.prepared_by} onChange={(e) => setForm((f) => ({ ...f, prepared_by: e.target.value }))} className="input" placeholder="Your name" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="field-label" htmlFor="q-included">Included (one per line)</label>
+              <textarea id="q-included" rows={3} value={form.included} onChange={(e) => setForm((f) => ({ ...f, included: e.target.value }))} className="input" />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="q-excluded">Not included (one per line)</label>
+              <textarea id="q-excluded" rows={3} value={form.excluded} onChange={(e) => setForm((f) => ({ ...f, excluded: e.target.value }))} className="input" placeholder="e.g. third-party subscriptions, ad spend" />
+            </div>
           </div>
           <div>
-            <label className="field-label" htmlFor="q-scope">Scope and notes (shown on the quotation)</label>
-            <textarea id="q-scope" rows={3} value={form.scope_notes} onChange={(e) => setForm((f) => ({ ...f, scope_notes: e.target.value }))} className="input" placeholder="What's included, what's not, assumptions agreed in the meeting" />
+            <label className="field-label" htmlFor="q-scope">Other notes (shown on the quotation, optional)</label>
+            <textarea id="q-scope" rows={2} value={form.scope_notes} onChange={(e) => setForm((f) => ({ ...f, scope_notes: e.target.value }))} className="input" placeholder="Assumptions agreed in the meeting" />
           </div>
 
           <div className="flex flex-wrap justify-end gap-2">

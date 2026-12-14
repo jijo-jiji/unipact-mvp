@@ -3,9 +3,13 @@ from .views import (
     CreatePaymentIntentView, MockCheckoutView, ConfirmPaymentView, TransactionHistoryView, TreasurySummaryView,
     StudentPayoutListView, AdminPayoutListView, AdminRecordPayoutView, AdminRecordClientPaymentView,
     ToyyibPayCreateBillView, ToyyibPayCallbackView, ToyyibPayVerifyView, RequestInvoiceView,
-    InvoiceListView, InvoicePdfView, PaymentReceiptView,
+    InvoiceListView, InvoicePdfView, PaymentReceiptView, OfficialReceiptPdfView,
     AdminQuotationListCreateView, AdminQuotationDetailView, AdminQuotationSendView,
     QuotationAcceptView, QuotationRequestChangesView, QuotationPdfView,
+)
+from .document_views import (
+    DocumentCancelView, DocumentEmailView, DocumentKindsView, DocumentListCreateView, DocumentPdfView,
+    DocumentPrefillView, DocumentPreviewView,
 )
 
 urlpatterns = [
@@ -39,5 +43,15 @@ urlpatterns = [
     path('admin/payouts/<int:pk>/record/', AdminRecordPayoutView.as_view(), name='admin_record_payout'),
     path('admin/campaigns/<int:campaign_id>/record-payment/', AdminRecordClientPaymentView.as_view(), name='admin_record_client_payment'),
     path('receipts/<int:transaction_id>/', PaymentReceiptView.as_view(), name='payment_receipt'),
+    path('receipts/<int:transaction_id>/pdf/', OfficialReceiptPdfView.as_view(), name='official_receipt_pdf'),
+
+    # Documents admins write from UniPact's templates: credit notes, statements, proposals, NDAs...
+    path('documents/', DocumentListCreateView.as_view(), name='document_list'),
+    path('documents/kinds/', DocumentKindsView.as_view(), name='document_kinds'),
+    path('documents/prefill/', DocumentPrefillView.as_view(), name='document_prefill'),
+    path('documents/preview/', DocumentPreviewView.as_view(), name='document_preview'),
+    path('documents/<int:document_id>/pdf/', DocumentPdfView.as_view(), name='document_pdf'),
+    path('documents/<int:document_id>/email/', DocumentEmailView.as_view(), name='document_email'),
+    path('documents/<int:document_id>/cancel/', DocumentCancelView.as_view(), name='document_cancel'),
 ]
 

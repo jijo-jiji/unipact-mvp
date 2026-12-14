@@ -41,6 +41,8 @@ class Transaction(models.Model):
     stripe_payment_id = models.CharField(max_length=100, blank=True, null=True)
     # Bank/DuitNow reference for client payments an admin records by hand (offline or MANUAL billing)
     reference = models.CharField(max_length=100, blank=True)
+    # UniPact's official receipt (UP-RC-2026-001), numbered the first time it is issued: see payments/receipts.py
+    receipt_number = models.CharField(max_length=30, blank=True)
     # The client's bank transfer slip or screenshot, attached by the admin who recorded the payment
     receipt = models.FileField(upload_to='payment_receipts/', blank=True, null=True)
     related_campaign = models.ForeignKey(Campaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='transactions')
@@ -51,6 +53,11 @@ class Transaction(models.Model):
     is_test = models.BooleanField(default=False)
     paid_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['receipt_number'], condition=~models.Q(receipt_number=''), name='unique_receipt_number'),
+        ]
 
     def __str__(self):
         return f"{self.transaction_type} - {self.amount} - {self.status}"
@@ -137,8 +144,23 @@ class Invoice(models.Model):
     description = models.CharField(max_length=255, blank=True)
     milestone = models.ForeignKey('campaigns.Milestone', on_delete=models.SET_NULL, null=True, blank=True, related_name='invoices')
 
+    # The priced lines, as on the quotation. They add up to `amount` plus the discount and anything the
+    # client had already paid. Empty on invoices issued before these were stored.
+    line_items = models.JSONField(default=list, blank=True)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    paid_in_advance = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    quotation_number = models.CharField(max_length=30, blank=True)
+    bill_to_registration = models.CharField(max_length=300, blank=True)
+    bill_to_address = models.TextField(blank=True)
+    bill_to_attention = models.CharField(max_length=500, blank=True)
+
     class Meta:
         ordering = ['-issued_at']
+
+    @property
+    def gross(self):
+        """The value of the work invoiced, before taking off what the client had already paid."""
+        return self.amount + self.paid_in_advance
 
     def __str__(self):
         return f"{self.number} - RM {self.amount} - {self.status}"
@@ -159,16 +181,22 @@ class Quotation(models.Model):
         SINGLE = 'SINGLE', 'One payment before work starts'
         MILESTONES = 'MILESTONES', 'Paid milestone by milestone'
 
-    number = models.CharField(max_length=30, unique=True, blank=True)
+    number = models.CharField(max_length=30, blank=True)
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='quotations')
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
-    # [{"description": "...", "quantity": "1", "unit_price": "1500.00"}]
+    # [{"description": "...", "details": "one per line", "quantity": "1", "unit_price": "1500.00"}]
     line_items = models.JSONField(default=list)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # What the client pays: the lines less the discount
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     payment_terms = models.CharField(max_length=12, choices=Terms.choices, default=Terms.SINGLE)
     # With MILESTONES: [{"title": "Design", "percentage": "40"}], the plan the work and invoices follow
     milestones = models.JSONField(default=list, blank=True)
+    # What the price covers and what it doesn't, one per line
+    included = models.TextField(blank=True)
+    excluded = models.TextField(blank=True)
     scope_notes = models.TextField(blank=True)
+    prepared_by = models.CharField(max_length=150, blank=True)
     valid_until = models.DateField()
 
     created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='quotations_created')
@@ -185,6 +213,48 @@ class Quotation(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            # Drafts have no number yet, and there can be several at once
+            models.UniqueConstraint(fields=['number'], condition=~models.Q(number=''), name='unique_quotation_number'),
+        ]
 
     def __str__(self):
         return f"{self.number or 'Draft quotation'} - RM {self.total} - {self.status}"
+
+
+class DocumentCounter(models.Model):
+    """The last number used in each series and year, e.g. UP 2026 -> 101. See payments/numbering.py."""
+    series = models.CharField(max_length=20)
+    year = models.PositiveIntegerField()
+    last = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['series', 'year'], name='unique_document_counter')]
+
+    def __str__(self):
+        return f"{self.series} {self.year}: {self.last}"
+
+
+class IssuedDocument(models.Model):
+    """A document an admin wrote from one of UniPact's templates (credit note, statement, proposal, NDA...).
+    `data` holds everything that was printed, so the same PDF can be produced again."""
+    kind = models.CharField(max_length=30)  # a key of payments.documents.KINDS
+    number = models.CharField(max_length=40, unique=True)
+    company = models.ForeignKey(CompanyProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='documents')
+    campaign = models.ForeignKey(Campaign, on_delete=models.SET_NULL, null=True, blank=True, related_name='documents')
+    party_name = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    data = models.JSONField(default=dict)
+    issued_on = models.DateField()
+    created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='documents_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    emailed_to = models.EmailField(blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    # Numbers are never reused, so a mistake is cancelled rather than deleted
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.number} - {self.party_name}"

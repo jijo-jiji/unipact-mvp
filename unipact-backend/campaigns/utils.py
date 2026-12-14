@@ -49,6 +49,7 @@ def escrow_summary(campaign):
     """campaign_escrow plus what the client still owes and the payments recorded so far, for the
     owner/admin billing views."""
     from payments.models import Transaction
+    from payments.receipts import has_receipt
 
     payments = Transaction.objects.filter(
         related_campaign=campaign,
@@ -63,7 +64,8 @@ def escrow_summary(campaign):
         'due_now': _due_now(campaign),
         'payments': [
             {'id': p.id, 'amount': p.amount, 'reference': p.reference, 'created_at': p.created_at, 'is_test': p.is_test,
-             'paid_at': p.paid_at, 'has_receipt': bool(p.receipt)}
+             'paid_at': p.paid_at, 'has_receipt': bool(p.receipt),
+             'has_official_receipt': has_receipt(p)}
             for p in payments
         ],
     }

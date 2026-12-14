@@ -80,7 +80,7 @@ class QuotationFlowTests(APITestCase):
     def test_sending_numbers_it_and_emails_the_client_the_pdf(self):
         quotation = self.draft()
         res = self.send(quotation['id'])
-        self.assertRegex(res.data['number'], rf"^QUO-{timezone.now():%Y}-\d{{5}}$")
+        self.assertRegex(res.data['number'], rf"^UP-{timezone.localdate():%Y}-\d{{3,}}$")
         sent = next(m for m in mail.outbox if m.to == ['fin@acme.my'])
         self.assertEqual(sent.attachments[0][0], f"{res.data['number']}.pdf")
         self.assertTrue(sent.attachments[0][1].startswith(b'%PDF'))

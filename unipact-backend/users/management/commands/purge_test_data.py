@@ -188,7 +188,7 @@ class Command(BaseCommand):
             'campaigns.ImpactLedger': 'impact ledgers', 'campaigns.ProjectImpactReport': 'impact statements',
             'campaigns.StudentDeliverable': 'submitted work', 'campaigns.ClientAsset': 'client files',
             'payments.Transaction': 'payment records', 'payments.Payout': 'payouts', 'payments.Invoice': 'invoices',
-            'payments.Subscription': 'plan records', 'campaigns.Campaign_assigned_students': 'team assignments',
+            'payments.IssuedDocument': 'documents', 'payments.Subscription': 'plan records', 'campaigns.Campaign_assigned_students': 'team assignments',
             'campaigns.ProjectTeamInvitation': 'team invitations', 'campaigns.MilestoneMessage': 'milestone messages',
             'campaigns.ProjectMessage': 'project messages', 'campaigns.ProjectMessageRead': 'message read markers',
         }

@@ -62,7 +62,7 @@ class BankTransferInvoiceTests(APITestCase):
         self.assertEqual(res.data['payment_method'], 'bank_transfer')
         invoice = Invoice.objects.get(campaign=self.campaign)
         self.assertEqual(res.data['invoice']['number'], invoice.number)
-        self.assertRegex(invoice.number, r'^INV-\d{4}-\d{5}$')
+        self.assertRegex(invoice.number, r'^UP-\d{4}-\d{3,}$')
         self.assertEqual(invoice.amount, Decimal('8000.00'))
 
         [email] = self.emails_to('finance@megacorp.my')

@@ -18,6 +18,8 @@ import AdminConversations from '../components/AdminConversations';
 import AdminImpactPanel from '../components/AdminImpactPanel';
 import AdminLearningPanel from '../components/AdminLearningPanel';
 import AdminOutreachPanel from '../components/AdminOutreachPanel';
+import AdminDocumentsPanel from '../components/AdminDocumentsPanel';
+import { downloadReceipt } from '../utils/invoices';
 import StatusBadge from '../components/StatusBadge';
 import PageLoader from '../components/PageLoader';
 import { campaignTypeLabel, domainLabel, formatDate, formatMoney, getErrorMessage } from '../utils/format';
@@ -29,6 +31,7 @@ const TABS = [
   { key: 'matchmaking', label: 'Matchmaking', icon: <Sparkles size={16} /> },
   { key: 'messages', label: 'Messages', icon: <MessageSquare size={16} /> },
   { key: 'outreach', label: 'Outreach', icon: <Megaphone size={16} /> },
+  { key: 'documents', label: 'Documents', icon: <FileText size={16} /> },
   { key: 'payouts', label: 'Payouts', icon: <CreditCard size={16} /> },
   { key: 'ledgers', label: 'Impact ledgers', icon: <Award size={16} /> },
   { key: 'impact', label: 'Impact counter', icon: <HeartHandshake size={16} /> },
@@ -1127,6 +1130,12 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
                                     <Paperclip size={12} /> Slip
                                   </a>
                                 )}
+                                {p.has_official_receipt && (
+                                  <button type="button" onClick={() => downloadReceipt(p).catch((err) => showToast(getErrorMessage(err, 'Could not download the receipt.'), 'error'))}
+                                    className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-[#00729F] hover:underline">
+                                    <FileText size={12} /> Official receipt
+                                  </button>
+                                )}
                                 {p.is_test && <span className="ml-2 badge bg-amber-50 border-amber-200 text-amber-800 text-[10px]">Test, no real money</span>}
                               </span>
                               <strong className="text-[#0B1E63] whitespace-nowrap">{formatMoney(p.amount)}</strong>
@@ -1250,6 +1259,7 @@ const AdminDashboard = ({ initialTab = 'dashboard' }) => {
 
         {activeTab === 'impact' && <AdminImpactPanel />}
         {activeTab === 'learning' && <AdminLearningPanel />}
+        {activeTab === 'documents' && <AdminDocumentsPanel />}
         {activeTab === 'outreach' && <AdminOutreachPanel onSummary={setOutreachSummary} />}
 
         {/* PAYOUTS MANAGEMENT */}

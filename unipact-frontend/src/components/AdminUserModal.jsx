@@ -10,7 +10,7 @@ import { domainLabel, formatDate, formatMoney, getErrorMessage } from '../utils/
 // What an admin may correct, per account type. Email, bank details and documents stay with the owner.
 const EDITABLE = {
   STUDENT: ['full_name', 'university', 'major', 'domain_focus', 'skills', 'bio', 'club_affiliation_name', 'club_affiliation_role', 'secondary_email'],
-  COMPANY: ['company_name', 'org_type', 'registration_number', 'university', 'contact_name', 'contact_phone'],
+  COMPANY: ['company_name', 'org_type', 'registration_number', 'university', 'contact_name', 'contact_phone', 'address'],
   CLUB: ['club_name', 'university'],
 };
 
@@ -242,6 +242,7 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                 )}
                 <Row label="Contact person">{profile.contact_name}</Row>
                 <Row label="Phone / WhatsApp">{profile.contact_phone}</Row>
+                <Row label="Address">{profile.address}</Row>
                 <Row label="Plan">{profile.tier === 'PRO' ? 'Pro' : 'Free'}</Row>
                 {profile.org_type !== 'INDIVIDUAL' && (
                   <Row label={(ORG_TYPES[profile.org_type] || ORG_TYPES.COMPANY).documentLabel}><DocumentLink href={profile.ssm_document} /></Row>
@@ -391,6 +392,10 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
               <div>
                 <label className="field-label" htmlFor="au-contact-phone">Phone / WhatsApp</label>
                 <input id="au-contact-phone" type="tel" value={form.contact_phone} onChange={set('contact_phone')} className="input" placeholder="012-345 6789" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="field-label" htmlFor="au-address">Address</label>
+                <textarea id="au-address" rows={2} value={form.address} onChange={set('address')} className="input" placeholder="Printed on quotations and invoices" />
               </div>
             </div>
           )}

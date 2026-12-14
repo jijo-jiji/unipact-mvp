@@ -283,8 +283,17 @@ INVOICE_ISSUER_NAME = os.getenv('INVOICE_ISSUER_NAME', 'UNIPACT DIGITAL SOLUTION
 INVOICE_ISSUER_REGISTRATION_NO = os.getenv('INVOICE_ISSUER_REGISTRATION_NO', '202603205508 (JR0194048-V)')
 INVOICE_ISSUER_ADDRESS = os.getenv(
     'INVOICE_ISSUER_ADDRESS',
-    'Unit 21-7, 16 Jalan Raja Ali, Off Jalan Raja Abdullah, Kampung Baru, 50300 Kuala Lumpur, Wilayah Persekutuan',
+    'Unit 21-7, 16 Jalan Raja Ali, Off Jalan Raja Abdullah,\nKampung Baru, 50300 Kuala Lumpur',
 )
+# Printed beside the website at the top of every document; the email falls back to SUPPORT_EMAIL
+UNIPACT_CONTACT_EMAIL = os.getenv('UNIPACT_CONTACT_EMAIL', '').strip()
+UNIPACT_CONTACT_PHONE = os.getenv('UNIPACT_CONTACT_PHONE', '').strip()
+# The first number the system gives out in a series, so it never repeats one already used on a document
+# written by hand. UP-2026 quotations and invoices had reached 076 by hand in November 2026.
+DOCUMENT_NUMBER_STARTS = {
+    series.strip(): int(first) for series, _, first in
+    (entry.partition('=') for entry in os.getenv('DOCUMENT_NUMBER_STARTS', 'UP-2026=101').split(',') if '=' in entry)
+}
 
 # This API's public address, for ToyyibPay's server-to-server payment callback (e.g. https://api.unipact.my)
 API_PUBLIC_URL = os.getenv('API_PUBLIC_URL', '').rstrip('/')

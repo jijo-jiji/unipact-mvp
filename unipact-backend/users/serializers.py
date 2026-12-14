@@ -112,7 +112,7 @@ class CompanyProfileSerializer(TermsConsentMixin, NewAccountSerializerMixin, ser
     class Meta:
         model = CompanyProfile
         fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university', 'email', 'password',
-                  'verification_status', 'tier', 'ssm_document', 'logo', 'contact_name', 'contact_phone']
+                  'verification_status', 'tier', 'ssm_document', 'logo', 'contact_name', 'contact_phone', 'address']
         read_only_fields = ['verification_status', 'tier', 'contact_name', 'contact_phone']
         extra_kwargs = {'registration_number': {'required': False, 'allow_blank': True}}
 
@@ -486,7 +486,7 @@ class StudentSettingsSerializer(StudentContactChecks, serializers.ModelSerialize
 class CompanySettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = CompanyProfile
-        fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university', 'ssm_document', 'logo']
+        fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university', 'ssm_document', 'logo', 'address']
         read_only_fields = ['org_type']
         extra_kwargs = {
             'company_name': {'allow_blank': False},
@@ -558,7 +558,7 @@ class AdminCompanyEditSerializer(CompanySettingsSerializer):
     """Admins may also correct the organisation type and a verified registration number."""
     class Meta(CompanySettingsSerializer.Meta):
         fields = ['company_name', 'company_details', 'org_type', 'registration_number', 'university',
-                  'contact_name', 'contact_phone']
+                  'contact_name', 'contact_phone', 'address']
         read_only_fields = []
         extra_kwargs = {'company_name': {'allow_blank': False}}
 
@@ -617,6 +617,8 @@ class AdminCreateAccountSerializer(serializers.Serializer):
     # The person UniPact talks to, for a client the team signs up from a WhatsApp chat or a call
     contact_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     contact_phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    # Printed on their quotations, invoices and receipts
+    address = serializers.CharField(max_length=500, required=False, allow_blank=True)
     # Off for a client who only wants UniPact to handle everything: no "set your password" email for now.
     # The admin can send it later from the account's details.
     send_invitation = serializers.BooleanField(default=True)

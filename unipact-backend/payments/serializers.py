@@ -7,9 +7,15 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         fields = ['plan_name', 'status', 'start_date', 'end_date', 'auto_renew']
 
 class TransactionSerializer(serializers.ModelSerializer):
+    has_official_receipt = serializers.SerializerMethodField()
+
     class Meta:
         model = Transaction
-        fields = ['id', 'amount', 'transaction_type', 'status', 'reference', 'created_at']
+        fields = ['id', 'amount', 'transaction_type', 'status', 'reference', 'created_at', 'receipt_number', 'has_official_receipt']
+
+    def get_has_official_receipt(self, obj):
+        from .receipts import has_receipt
+        return has_receipt(obj)
 
 class TreasurySummarySerializer(serializers.Serializer):
     subscription = SubscriptionSerializer(read_only=True)
@@ -62,6 +68,7 @@ class QuotationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Quotation
-        fields = ['id', 'number', 'campaign_id', 'status', 'line_items', 'total', 'payment_terms', 'milestones', 'scope_notes',
+        fields = ['id', 'number', 'campaign_id', 'status', 'line_items', 'discount', 'total', 'payment_terms', 'milestones',
+                  'included', 'excluded', 'scope_notes', 'prepared_by',
                   'valid_until', 'created_at', 'sent_at', 'responded_at', 'accepted_name', 'po_number', 'po_document', 'change_request']
         read_only_fields = fields

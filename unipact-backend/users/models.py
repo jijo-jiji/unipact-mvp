@@ -56,6 +56,8 @@ class CompanyProfile(models.Model):
     # (concierge clients who never fill in a form), so the team knows who to call or WhatsApp.
     contact_name = models.CharField(max_length=150, blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
+    # Postal address, printed on quotations, invoices and receipts
+    address = models.TextField(blank=True)
     tier = models.CharField(max_length=10, choices=Tier.choices, default=Tier.FREE)
     verification_status = models.CharField(
         max_length=20, 

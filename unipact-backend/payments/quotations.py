@@ -6,18 +6,18 @@ every invoice for the project.
 """
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
-from io import BytesIO
-from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.db import transaction as db_transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from . import pdf
 from .models import Quotation
+from .numbering import QUOTATIONS_AND_INVOICES, next_number
 
 CENT = Decimal('0.01')
-DEFAULT_VALID_DAYS = 14
+DEFAULT_VALID_DAYS = 30
 
 
 def _decimal(value, field, minimum=Decimal('0')):
@@ -41,11 +41,19 @@ def clean_line_items(items):
             raise ValidationError({'line_items': ['Every line needs a description.']})
         quantity = _decimal(item.get('quantity', 1), 'line_items', Decimal('0.01'))
         unit_price = _decimal(item.get('unit_price'), 'line_items')
-        cleaned.append({'description': description[:200], 'quantity': str(quantity), 'unit_price': str(unit_price)})
+        cleaned.append({'description': description[:200], 'details': '\n'.join(pdf.lines_of(item.get('details')))[:2000],
+                        'quantity': str(quantity), 'unit_price': str(unit_price)})
         total += (quantity * unit_price).quantize(CENT)
     if total <= 0:
         raise ValidationError({'line_items': ['The quotation total must be more than RM 0.']})
     return cleaned, total
+
+
+def clean_discount(value, subtotal):
+    discount = _decimal(value, 'discount') if str(value or '').strip() else Decimal('0')
+    if discount >= subtotal:
+        raise ValidationError({'discount': ['The discount must be less than the total.']})
+    return discount
 
 
 def clean_milestones(terms, milestones):
@@ -74,8 +82,7 @@ def send(quotation):
         quotation.status = Quotation.Status.SENT
         quotation.sent_at = timezone.now()
         if not quotation.number:
-            quotation.save()
-            quotation.number = f"QUO-{quotation.sent_at:%Y}-{quotation.pk:05d}"
+            quotation.number = next_number(QUOTATIONS_AND_INVOICES)
         quotation.save()
     notifications.quotation_sent(quotation, render_quotation_pdf(quotation))
     return quotation
@@ -148,75 +155,67 @@ def default_valid_until():
     return timezone.localdate() + timedelta(days=DEFAULT_VALID_DAYS)
 
 
+# Printed on every quotation, from UniPact's quotation template
+TERMS = [
+    'This quotation is valid until the date above. Prices are in Malaysian Ringgit (RM).',
+    'Work on each milestone starts once its payment is received (FPX, DuitNow QR, card or bank transfer).',
+    'Each deliverable includes 2 rounds of minor revisions. Changes in scope are quoted separately through a Change Request.',
+    'The client accepts or requests a revision within 5 working days of delivery; no reply in that time counts as acceptance.',
+    'Rights in the deliverables pass to the client once each milestone is paid in full. Software includes 30 days of free bug '
+    'fixes after acceptance.',
+    'This quotation is governed by the UniPact Client Service Agreement.',
+]
+
+
+def payment_schedule(quotation):
+    """[(what is paid for, amount)]"""
+    from campaigns.utils import split_by_percent
+
+    if quotation.payment_terms != Quotation.Terms.MILESTONES:
+        return [('Full payment', quotation.total)]
+    amounts = split_by_percent(quotation.total, [Decimal(m['percentage']) for m in quotation.milestones])
+    return [(m['title'], amount) for m, amount in zip(quotation.milestones, amounts)]
+
+
 def render_quotation_pdf(quotation):
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_RIGHT
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from .invoices import client_details
 
-    from .invoices import money
-
-    navy, muted = colors.HexColor('#0B1E63'), colors.HexColor('#5B6478')
-    body = ParagraphStyle('body', fontName='Helvetica', fontSize=9.5, leading=13, textColor=colors.HexColor('#0A1748'))
-    small = ParagraphStyle('small', parent=body, fontSize=8.5, leading=11.5, textColor=muted)
-    label = ParagraphStyle('label', parent=small, fontName='Helvetica-Bold', textColor=muted)
-    heading = ParagraphStyle('heading', parent=body, fontName='Helvetica-Bold', fontSize=20, leading=24, textColor=navy, alignment=TA_RIGHT)
-    right = ParagraphStyle('right', parent=body, alignment=TA_RIGHT)
-    strong = ParagraphStyle('strong', parent=body, fontName='Helvetica-Bold')
-
-    def p(text, style=body):
-        return Paragraph(escape(str(text)).replace('\n', '<br/>'), style)
-
-    width = A4[0] - 40 * mm - 12
     company = quotation.campaign.company
-    issued = timezone.localtime(quotation.sent_at or quotation.created_at).strftime('%d %b %Y')
+    accepted = quotation.status == Quotation.Status.ACCEPTED
 
-    issuer = [p(settings.INVOICE_ISSUER_NAME, strong), p(f"Registration No. {settings.INVOICE_ISSUER_REGISTRATION_NO}", small),
-              p(settings.INVOICE_ISSUER_ADDRESS, small)]
-    if settings.SUPPORT_EMAIL:
-        issuer.append(p(settings.SUPPORT_EMAIL, small))
-    meta = [Paragraph('QUOTATION', heading), Spacer(1, 4), p(f"Quotation no.  {quotation.number or 'Draft'}", right),
-            p(f"Date  {issued}", right), p(f"Valid until  {quotation.valid_until:%d %b %Y}", right)]
-    header = Table([[issuer, meta]], colWidths=[width - 65 * mm, 65 * mm])
-    header.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0)]))
-
-    rows = [[p('Description', label), Paragraph('Qty', ParagraphStyle('q', parent=label, alignment=TA_RIGHT)),
-             Paragraph('Unit price', ParagraphStyle('u', parent=label, alignment=TA_RIGHT)),
-             Paragraph('Amount', ParagraphStyle('a', parent=label, alignment=TA_RIGHT))]]
-    for item in quotation.line_items:
-        quantity, unit_price = Decimal(item['quantity']), Decimal(item['unit_price'])
-        rows.append([p(item['description']), p(f"{quantity.normalize():f}", right), p(money(unit_price), right),
-                     p(money((quantity * unit_price).quantize(CENT)), right)])
-    rows.append([p('Total (no SST charged)', strong), '', '',
-                 Paragraph(money(quotation.total), ParagraphStyle('total', parent=right, fontName='Helvetica-Bold', fontSize=12))])
-    items = Table(rows, colWidths=[width - 85 * mm, 20 * mm, 32 * mm, 33 * mm])
-    items.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LINEBELOW', (0, 0), (-1, 0), 0.6, muted),
-        ('LINEABOVE', (0, -1), (-1, -1), 0.6, muted),
-        ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-    ]))
-
-    if quotation.payment_terms == Quotation.Terms.MILESTONES:
-        from campaigns.utils import split_by_percent
-        amounts = split_by_percent(quotation.total, [Decimal(m['percentage']) for m in quotation.milestones])
-        terms = [p('PAYMENT TERMS', label), p('Paid milestone by milestone. Each milestone is invoiced, and paid, before work on it starts:')]
-        terms += [p(f"{i}. {m['title']}: {Decimal(m['percentage']).normalize():f}% ({money(a)})") for i, (m, a) in enumerate(zip(quotation.milestones, amounts), start=1)]
-    else:
-        terms = [p('PAYMENT TERMS', label), p('One payment of the full amount before work starts.')]
-
-    story = [header, Spacer(1, 10 * mm), p('PREPARED FOR', label), p(company.company_name, strong), p(company.user.email, small),
-             Spacer(1, 4 * mm), p('PROJECT', label), p(quotation.campaign.title, strong)]
-    if quotation.scope_notes:
-        story += [Spacer(1, 2 * mm), p(quotation.scope_notes, small)]
-    story += [Spacer(1, 8 * mm), items, Spacer(1, 8 * mm), *terms, Spacer(1, 6 * mm),
-              p('Accept this quotation on your project page at app.unipact.my. You can add your purchase order (PO) number there, '
-                'and it will appear on every invoice. Work is carried out under the UniPact Client Service Agreement.', small)]
-
-    buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=18 * mm,
-                            title=f"Quotation {quotation.number}", author=settings.INVOICE_ISSUER_NAME)
-    doc.build(story)
-    return buffer.getvalue()
+    rows = [('Subtotal', quotation.total + quotation.discount)]
+    if quotation.discount:
+        rows.append(('Discount', -quotation.discount))
+    story = [
+        *pdf.header('QUOTATION', [
+            ('Quotation No', quotation.number or 'Draft'), ('Date', pdf.long_date(quotation.sent_at or quotation.created_at)),
+            ('Valid until', pdf.long_date(quotation.valid_until)), ('Prepared by', quotation.prepared_by)]),
+        *pdf.side_by_side(pdf.unipact_party('FROM'), pdf.client_party('QUOTE TO', client_details(company))),
+        *pdf.project_line(quotation.campaign.title),
+        *pdf.items_table(quotation.line_items),
+        *pdf.totals([*rows, ('Total (RM)', quotation.total)], strong='Total (RM)'),
+        *pdf.section('PAYMENT SCHEDULE'),
+        pdf.grid(['NO.', 'MILESTONE / DELIVERABLE', 'AMOUNT (RM)', 'WHEN PAYABLE'],
+                 [[str(i), title, pdf.amount(amount), 'Before work on it starts']
+                  for i, (title, amount) in enumerate(payment_schedule(quotation), start=1)],
+                 [600, 4946, 1400, 2800], right=(2,)),
+    ]
+    included, excluded = pdf.lines_of(quotation.included), pdf.lines_of(quotation.excluded)
+    if included or excluded or quotation.scope_notes:
+        story += pdf.section('SCOPE')
+        if included:
+            story += [pdf.p('Included:', pdf.NAME), *pdf.bullets(included)]
+        if excluded:
+            story += [pdf.p('Not included:', pdf.NAME), *pdf.bullets(excluded)]
+        if quotation.scope_notes:
+            story += [pdf.Spacer(1, 2), pdf.p(quotation.scope_notes)]
+    story += [
+        *pdf.section('TERMS'), *pdf.bullets(TERMS),
+        *pdf.section('ACCEPTANCE', needs=190), pdf.p('We accept this quotation and the terms above. Please proceed.'),
+        *pdf.signatures(
+            pdf.signature('ACCEPTED BY CLIENT', name=quotation.accepted_name, organisation=company.company_name,
+                          signed_on=pdf.long_date(quotation.responded_at) if accepted else '',
+                          note='Accepted online at app.unipact.my' if accepted else 'Signature'),
+            pdf.signature('FOR UNIPACT', name=quotation.prepared_by, organisation=settings.INVOICE_ISSUER_NAME)),
+    ]
+    return pdf.build(f'Quotation {quotation.number}', story, stamp='' if quotation.number else 'DRAFT')

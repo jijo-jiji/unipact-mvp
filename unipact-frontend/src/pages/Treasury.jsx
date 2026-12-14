@@ -10,7 +10,7 @@ import PageLoader from '../components/PageLoader';
 import StatusBadge from '../components/StatusBadge';
 import { formatDate, formatMoney, getErrorMessage, transactionTypeLabel } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { downloadInvoice } from '../utils/invoices';
+import { downloadInvoice, downloadReceipt } from '../utils/invoices';
 import { CARD_CHECKOUT_ENABLED, SERVICE_FEE_PERCENT } from '../utils/constants';
 
 const PRO_PRICE = 499;
@@ -57,6 +57,13 @@ const Treasury = () => {
   };
 
   if (loading) return <PageLoader message="Loading billing…" />;
+
+  const receiptLink = (tx) => tx.has_official_receipt && (
+    <button type="button" onClick={() => downloadReceipt(tx).catch((error) => showToast(getErrorMessage(error, 'Could not download the receipt.'), 'error'))}
+      className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#00729F] hover:underline">
+      <Download size={12} /> Official receipt
+    </button>
+  );
 
   return (
     <div className="min-h-screen bg-[#F5F7FC] text-[#0A1748] font-body">
@@ -158,6 +165,7 @@ const Treasury = () => {
                   <div className="min-w-0">
                     <div className="font-medium">{describe(tx)}</div>
                     <div className="text-xs text-[#5B6478] mt-0.5">{formatDate(tx.created_at)} · Ref TX-{tx.id}</div>
+                    {receiptLink(tx)}
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-semibold text-[#0B1E63] whitespace-nowrap">{formatMoney(tx.amount)}</div>
@@ -183,6 +191,7 @@ const Treasury = () => {
                       <td className="py-3 px-2">
                         <div className="font-medium">{describe(tx)}</div>
                         <div className="text-xs text-[#5B6478]">Ref TX-{tx.id}</div>
+                        {receiptLink(tx)}
                       </td>
                       <td className="py-3 px-2"><StatusBadge status={historyStatus(tx)} /></td>
                       <td className="py-3 px-2 text-right font-semibold text-[#0B1E63] whitespace-nowrap">{formatMoney(tx.amount)}</td>

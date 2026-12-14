@@ -603,6 +603,8 @@ def payment_needs_attention(problem, transaction_obj):
 
 
 def payment_receipt(transaction_obj, outstanding=None):
+    from payments import receipts  # local import: notifications is imported by the payments app
+
     company = transaction_obj.company
     campaign = transaction_obj.related_campaign
     if transaction_obj.transaction_type == 'SUBSCRIPTION':
@@ -620,6 +622,14 @@ def payment_receipt(transaction_obj, outstanding=None):
         lines.append('Your project fee is paid in full. Confirm the match to start the project.')
     elif campaign and campaign.status == 'IN_PROGRESS' and outstanding is not None and outstanding <= 0:
         lines.append('Your project fee is paid in full, and your student team can start work.')
+    attachments = []
+    if receipts.has_receipt(transaction_obj):
+        # The client already paid: a problem drawing the PDF must not stop them being told it arrived
+        try:
+            attachments = [(f'{receipts.ensure_number(transaction_obj)}.pdf', receipts.render_receipt_pdf(transaction_obj), 'application/pdf')]
+            lines.append('Your official receipt is attached.')
+        except Exception:
+            logger.exception('Could not draw the official receipt for TX-%s', transaction_obj.id)
     send_email(
         company.user.email, 'Payment receipt', 'Payment received',
         lines,
@@ -627,12 +637,28 @@ def payment_receipt(transaction_obj, outstanding=None):
             ('Description', kind),
             ('Project', campaign.title if campaign else None),
             ('Amount', f'RM {transaction_obj.amount}'),
+            ('Receipt', transaction_obj.receipt_number or None),
             ('Reference', f'TX-{transaction_obj.id}'),
             ('Bank reference', transaction_obj.reference or None),
             ('Date', transaction_obj.created_at.strftime('%d %b %Y')),
         ],
         action_label='Open project' if campaign else 'View billing',
         action_path=f'/manage-campaign/{campaign.id}' if campaign else '/company/treasury',
+        attachments=attachments,
+    )
+
+
+def document_issued(document, pdf, filename, message=''):
+    """A document from UniPact's templates, sent to the person it is for."""
+    from payments.documents import KINDS
+
+    title = KINDS[document.kind]['title']
+    send_email(
+        document.emailed_to, f'{title} {document.number} from UniPact', title,
+        [line for line in str(message or '').splitlines() if line.strip()] or [
+            f'Hello {document.party_name}. Please find the attached {title.lower()} from UniPact. Reply to this email if you have any questions.'],
+        details=[('Reference', document.number), ('Date', document.issued_on.strftime('%d %b %Y'))],
+        attachments=[(filename, pdf, 'application/pdf')],
     )
 
 

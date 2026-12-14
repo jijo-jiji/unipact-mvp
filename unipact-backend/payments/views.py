@@ -440,6 +440,22 @@ class PaymentReceiptView(APIView):
         return HttpResponseRedirect(tx.receipt.url)
 
 
+class OfficialReceiptPdfView(APIView):
+    """GET: UniPact's official receipt for a payment, as a PDF, for admins and the client who paid."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, transaction_id):
+        from .receipts import ensure_number, has_receipt, render_receipt_pdf
+
+        tx = get_object_or_404(Transaction.objects.select_related('company__user', 'related_campaign'), pk=transaction_id)
+        is_owner = request.user.role == User.Role.COMPANY and tx.company.user_id == request.user.id
+        if not (request.user.role == User.Role.ADMIN or is_owner) or not has_receipt(tx):
+            raise NotFound()
+        response = HttpResponse(render_receipt_pdf(tx), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{ensure_number(tx)}.pdf"'
+        return response
+
+
 # ------------------------------------------------------------------
 # ToyyibPay (FPX online banking) for client project fees
 # ------------------------------------------------------------------
@@ -704,12 +720,16 @@ class AdminQuotationListCreateView(APIView):
         from datetime import date
         from . import quotations
 
-        quotation.line_items, quotation.total = quotations.clean_line_items(data.get('line_items'))
+        quotation.line_items, subtotal = quotations.clean_line_items(data.get('line_items'))
+        quotation.discount = quotations.clean_discount(data.get('discount'), subtotal)
+        quotation.total = subtotal - quotation.discount
         quotation.payment_terms = data.get('payment_terms') or quotation.Terms.SINGLE
         if quotation.payment_terms not in quotation.Terms.values:
             raise ValidationError({'payment_terms': ['Choose one payment or paying by milestone.']})
         quotation.milestones = quotations.clean_milestones(quotation.payment_terms, data.get('milestones'))
-        quotation.scope_notes = str(data.get('scope_notes') or '').strip()[:4000]
+        for field in ('included', 'excluded', 'scope_notes'):
+            setattr(quotation, field, str(data.get(field) or '').strip()[:4000])
+        quotation.prepared_by = str(data.get('prepared_by') or '').strip()[:150]
         try:
             valid = data.get('valid_until')
             quotation.valid_until = date.fromisoformat(valid) if valid else quotations.default_valid_until()
