@@ -242,20 +242,13 @@ function App() {
           />
 
           {/* === ADMIN ROUTE === */}
+          {/* Each section of the hub has its own address (utils/adminSections.js), e.g. /admin/payouts or
+              /admin/impact/ledgers. /admin/outreach is bookmarked on the co-founders' phones. */}
           <Route
-            path="/admin"
+            path="/admin/:section?/:view?"
             element={
               <ProtectedRoute allowedRole="ADMIN">
                 <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-          {/* Bookmarkable on the co-founders' phones: the hub opened on the WhatsApp outreach list */}
-          <Route
-            path="/admin/outreach"
-            element={
-              <ProtectedRoute allowedRole="ADMIN">
-                <AdminDashboard initialTab="outreach" />
               </ProtectedRoute>
             }
           />

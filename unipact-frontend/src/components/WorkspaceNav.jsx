@@ -22,7 +22,8 @@ const LINKS = {
     { to: '/student/dashboard', label: 'Dashboard' },
     { to: '/quests', label: 'Quest board' },
   ],
-  ADMIN: [{ to: '/admin', label: 'Admin hub' }],
+  // Stays highlighted on every section of the hub (/admin/<section>)
+  ADMIN: [{ to: '/admin', label: 'Admin hub', end: false }],
 };
 
 const ROLE_LABEL = {
@@ -35,7 +36,8 @@ const ROLE_LABEL = {
 // Top bar for signed-in pages (76px, sticky, blurred per STYLE_GUIDE.md). Two clean states:
 //   lg and up  -> logo | centred page links | account + sign out
 //   below lg   -> logo | menu button (account, links and sign out live in the dropdown)
-const WorkspaceNav = () => {
+// `wide` lines it up with a page laid out wider than the usual 1160px, like the admin hub with its sidebar.
+const WorkspaceNav = ({ wide = false }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { open, toggle, scrolled } = useNavMenu();
@@ -77,7 +79,7 @@ const WorkspaceNav = () => {
 
   return (
     <header className={navShellClass(scrolled, open)}>
-      <nav className="max-w-[1160px] mx-auto h-[76px] px-4 sm:px-8 flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-6" aria-label="Main">
+      <nav className={`${wide ? 'max-w-[1400px]' : 'max-w-[1160px]'} mx-auto h-[76px] px-4 sm:px-8 flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-6`} aria-label="Main">
         <Link to={links[0]?.to || '/'} className="justify-self-start rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00AEEF]" aria-label="UniPact home">
           <BrandLogo subtitle={`${roleLabel} workspace`} />
         </Link>
@@ -133,7 +135,7 @@ const WorkspaceNav = () => {
 
       {open && (
         <div id="workspace-menu" className="lg:hidden border-t border-[rgba(10,23,72,0.08)] bg-white animate-fade-in">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-8 py-4">
+          <div className={`${wide ? 'max-w-[1400px]' : 'max-w-[1160px]'} mx-auto px-4 sm:px-8 py-4`}>
             <div className="flex items-center gap-3 p-3 rounded-xl bg-[#F5F7FC] mb-2">
               {renderAvatar('w-10 h-10 text-base')}
               <div className="min-w-0">

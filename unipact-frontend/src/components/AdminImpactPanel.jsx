@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Plus, QrCode, Trash2 } from 'lucide-react';
 import api from '../api/client';
 import { useToast } from '../context/ToastContext';
@@ -40,6 +41,8 @@ const AdminImpactPanel = () => {
   const [saving, setSaving] = useState(false);
   const [workshop, setWorkshop] = useState(emptyWorkshop);
   const [pick, setPick] = useState({ student_id: '', evidence_note: '' });
+  const { hash } = useLocation();
+  const workshopTitleRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +65,13 @@ const AdminImpactPanel = () => {
   }, [showToast]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Opened from the hub's New > Workshop (/admin/impact#workshops): straight to the form, ready to type
+  useEffect(() => {
+    if (loading || hash !== '#workshops') return;
+    document.getElementById('workshops')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    workshopTitleRef.current?.focus({ preventScroll: true });
+  }, [loading, hash]);
 
   const unmarked = useMemo(() => {
     const marked = new Set(b40.map((r) => r.student_id));
@@ -210,10 +220,10 @@ const AdminImpactPanel = () => {
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Workshops */}
-        <section className="card p-5 sm:p-6 bg-white border border-[rgba(10,23,72,0.1)]">
+        <section id="workshops" className="card p-5 sm:p-6 bg-white border border-[rgba(10,23,72,0.1)] scroll-mt-24">
           <h2 className="font-heading font-bold text-xl mb-4">Workshops</h2>
           <form className="grid sm:grid-cols-2 gap-3 mb-5" onSubmit={addWorkshop}>
-            <input className="input sm:col-span-2" required placeholder="Title" value={workshop.title} onChange={(e) => setWorkshop({ ...workshop, title: e.target.value })} />
+            <input ref={workshopTitleRef} className="input sm:col-span-2" required placeholder="Title" aria-label="Workshop title" value={workshop.title} onChange={(e) => setWorkshop({ ...workshop, title: e.target.value })} />
             <select className="input" value={workshop.kind} onChange={(e) => setWorkshop({ ...workshop, kind: e.target.value })} aria-label="Type">
               {KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>

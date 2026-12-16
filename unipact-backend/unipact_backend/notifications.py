@@ -287,7 +287,7 @@ def match_declined(offer):
          'The project is back in the "Needs match" queue.' if remaining == 0
          else f'{remaining} student{"s" if remaining != 1 else ""} remain on the team. Add a replacement or leave the team as it is.'],
         details=[('Project', campaign.title), ('Client', campaign.company.company_name), ('Reason given', offer.decline_reason)],
-        action_label='Open matchmaking', action_path='/admin',
+        action_label='Open projects and matching', action_path='/admin/projects',
     )
 
 
@@ -414,7 +414,7 @@ def payouts_due(payouts, due_dates):
              f'RM {p.amount}, due {_local_date(due_dates[p.id])}' + ('' if p.student.has_bank_details else ' (waiting for their bank details)'))
             for p in payouts
         ],
-        action_label='Open payouts', action_path='/admin',
+        action_label='Open payouts', action_path='/admin/payouts',
     )
 
 
@@ -511,7 +511,7 @@ def project_fee_due(campaign, outstanding):
          'then record the transfer under Billing & escrow once it arrives. The client can confirm the match after that.'],
         details=[('Project', campaign.title), ('Client', campaign.company.company_name),
                  ('Client email', campaign.company.user.email), ('Amount due', f'RM {outstanding}')],
-        action_label='Open admin dashboard', action_path='/admin',
+        action_label='Open projects and matching', action_path='/admin/projects',
     )
 
 
@@ -544,7 +544,7 @@ def quotation_answered(quotation):
          else f'{campaign.company.company_name} asked for changes: "{quotation.change_request}". Send them a revised quotation.'],
         details=[('Project', campaign.title), ('Quotation', quotation.number), ('Total', f'RM {quotation.total}'),
                  ('Accepted by', quotation.accepted_name or None), ('PO number', quotation.po_number or None)],
-        action_label='Open admin dashboard', action_path='/admin',
+        action_label='Open projects and matching', action_path='/admin/projects',
     )
 
 
@@ -583,7 +583,7 @@ def project_invoice_sent(invoice):
         details=[('Project', invoice.project_title), ('Client', invoice.bill_to_name),
                  ('Client email', invoice.bill_to_email), ('Amount due', f'RM {invoice.amount}'),
                  ('Their reference', invoice.number), ('Due', invoice.due_date.strftime('%d %b %Y'))],
-        action_label='Open admin dashboard', action_path='/admin',
+        action_label='Open projects and matching', action_path='/admin/projects',
     )
 
 
