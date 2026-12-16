@@ -3,23 +3,22 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, LayoutDashboard } from 'lucide-react';
 import { WatchButton } from './HowToVideo';
 
-// The hero picture's render (hero-render/README.md), sized to fill the panel at every width without
+// The hero picture's render (hero-render/README.md), sized to fill its column at every width without
 // running off the screen
 const HERO = {
   name: 'hero-level',
   height: 1034,
-  box: 'aspect-[5/4] sm:aspect-[16/11] lg:aspect-auto lg:h-[520px]',
+  box: 'aspect-[1400/1034] lg:aspect-auto lg:h-[520px]',
   size: 'w-full lg:w-[104%] xl:w-[116%] min-[1440px]:w-[124%]',
   sizes: '(min-width: 1440px) 650px, (min-width: 1280px) 610px, (min-width: 1024px) 474px, 92vw',
 };
 
 // The product as a 3D render: the client's project page in a browser window and the project's
 // conversation on the student's phone, standing on a stand, with two moments from the project floating
-// in front. Rendered in Blender with a transparent background, so it sits on the pale panel, which runs
-// off the right edge on wide layouts.
+// in front. Rendered in Blender with a transparent background and its own soft shadow, so it stands
+// straight on the page.
 const HeroVisual = () => (
   <div className={`relative w-full ${HERO.box}`}>
-    <div className="absolute inset-0 lg:-right-[50vw] rounded-[24px] lg:rounded-r-none bg-[#E4F1F9]" aria-hidden="true" />
     <img
       src={`/home/${HERO.name}-1400.webp`}
       srcSet={`/home/${HERO.name}-700.webp 700w, /home/${HERO.name}-1400.webp 1400w`}
