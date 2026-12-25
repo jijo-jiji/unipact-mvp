@@ -16,7 +16,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from . import agreement_texts as texts
-from . import pdf, statements
+from . import issuer, pdf, statements
 from .models import Invoice, IssuedDocument
 from .numbering import next_number
 
@@ -200,9 +200,10 @@ def _their_box(label, data, **extra):
 
 
 def _bank():
-    if not settings.UNIPACT_BANK_ACCOUNT_NUMBER:
+    details = issuer.details()
+    if not details['bank_account_number']:
         return []
-    return pdf.payment_block(settings.UNIPACT_BANK_NAME, settings.UNIPACT_BANK_ACCOUNT_NAME, settings.UNIPACT_BANK_ACCOUNT_NUMBER)
+    return pdf.payment_block(details['bank_name'], details['bank_account_name'], details['bank_account_number'])
 
 
 def _rich(text, values):
@@ -240,7 +241,7 @@ def _agreement_values(data):
         # The sentences end with their own full stop, except where the answer is the whole paragraph
         **{k: v if k in ('financial_notes', 'share_notes') else v.rstrip('. ') for k, v in data.items() if isinstance(v, str)},
         'issuer': settings.INVOICE_ISSUER_NAME, 'issuer_reg': settings.INVOICE_ISSUER_REGISTRATION_NO,
-        'issuer_address': ' '.join(settings.INVOICE_ISSUER_ADDRESS.split()), 'agreement_date': pdf.long_date(data['issued_on']),
+        'issuer_address': ' '.join(issuer.details()['company_address'].split()), 'agreement_date': pdf.long_date(data['issued_on']),
         'party_registration_c': f", {data['party_registration']}" if data.get('party_registration') else '',
         'party_address_c': f", of {' '.join(data['party_address'].split())}" if data.get('party_address') else '',
     }
@@ -343,7 +344,7 @@ def _prepare_reminder(data, company, campaign):
 def _render_reminder(number, data):
     projects = sorted({i['project'] for i in data['invoices']})
     subject = f"{dict(REMINDERS)[data['level']]} – outstanding payment for {', '.join(projects)}"
-    client, reach = _client(data), ' / '.join(c for c in (settings.UNIPACT_CONTACT_EMAIL or settings.SUPPORT_EMAIL, settings.UNIPACT_CONTACT_PHONE) if c)
+    client, reach = _client(data), ' / '.join(c for c in (issuer.details()['contact_email'], issuer.details()['contact_phone']) if c)
     story = [
         *pdf.header('PAYMENT REMINDER', [('Ref', number), ('Date', pdf.long_date(data['issued_on']))]),
         pdf.p(client['name'], pdf.NAME),
@@ -421,8 +422,8 @@ def _render_proposal(number, data):
 
     total = sum((Decimal(row['amount'] or 0) for row in data['investment']), ZERO)
     contact = ' · '.join(part for part in (
-        ', '.join(x for x in (data['signer_name'], data['signer_position']) if x), settings.UNIPACT_CONTACT_EMAIL or settings.SUPPORT_EMAIL,
-        settings.UNIPACT_CONTACT_PHONE, 'unipact.my') if part)
+        ', '.join(x for x in (data['signer_name'], data['signer_position']) if x), issuer.details()['contact_email'],
+        issuer.details()['contact_phone'], 'unipact.my') if part)
     why = [
         'Verified university talent, managed and quality-checked by UniPact. You deal with one accountable team.',
         'Milestone payments: funds are released only after you accept each deliverable.',
@@ -785,7 +786,8 @@ def render(kind, number, data, stamp=''):
 
 
 def render_issued(document):
-    return render(document.kind, document.number, document.data, 'CANCELLED' if document.cancelled_at else '')
+    with issuer.printed_as(document.issuer):
+        return render(document.kind, document.number, document.data, 'CANCELLED' if document.cancelled_at else '')
 
 
 def issue(kind, data, user, company=None, campaign=None):
@@ -796,4 +798,4 @@ def issue(kind, data, user, company=None, campaign=None):
         render(kind, number, cleaned)  # a document that can't be drawn must not use up a number
         return IssuedDocument.objects.create(
             kind=kind, number=number, company=company, campaign=campaign, party_name=cleaned['party_name'], amount=amount,
-            data=cleaned, issued_on=date.fromisoformat(cleaned['issued_on']), created_by=user)
+            data=cleaned, issuer=issuer.current(), issued_on=date.fromisoformat(cleaned['issued_on']), created_by=user)

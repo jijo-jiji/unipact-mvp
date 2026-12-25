@@ -6,6 +6,8 @@ import { forgetOptions } from '../utils/catalog';
 import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
 
 const asText = (setting) => (setting.type === 'list' ? setting.value.join('\n') : String(setting.value));
+const NUMBERS = ['percent', 'whole'];
+const INPUT = { email: { type: 'email' }, phone: { type: 'tel' }, account: { inputMode: 'numeric', autoComplete: 'off' } };
 const drafts = (settings) => Object.fromEntries(settings.map((s) => [s.key, asText(s)]));
 
 // Settings admins can change without a developer. The API sends the list of them (catalog/site_settings.py),
@@ -16,6 +18,7 @@ const AdminSettingsPanel = () => {
   const [form, setForm] = useState({});
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(null);
+  const [accountAgain, setAccountAgain] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -36,11 +39,15 @@ const AdminSettingsPanel = () => {
     setBusy(group);
     setErrors({});
     try {
-      const res = await api.patch('/catalog/settings/', Object.fromEntries(changed.map((s) => [s.key, form[s.key]])));
+      const res = await api.patch('/catalog/settings/', {
+        ...Object.fromEntries(changed.map((s) => [s.key, form[s.key]])),
+        ...(changed.some((s) => s.bank) && { confirm_account_number: accountAgain }),
+      });
       setSettings(res.data);
       const saved = drafts(res.data);
       setForm((f) => ({ ...f, ...Object.fromEntries(changed.map((s) => [s.key, saved[s.key]])) }));
       forgetOptions();
+      if (changed.some((s) => s.bank)) setAccountAgain('');
       showToast('Settings saved.', 'success');
     } catch (err) {
       const data = err.response?.data;
@@ -66,14 +73,16 @@ const AdminSettingsPanel = () => {
                 return (
                   <div key={s.key}>
                     <label className="field-label" htmlFor={props.id}>{s.label}{s.type === 'list' && <span className="font-normal text-[#5B6478]"> (one per line)</span>}</label>
-                    {s.type === 'list' ? <textarea {...props} rows={7} className="input" /> : (
+                    {s.type === 'list' || s.type === 'lines' ? <textarea {...props} rows={s.type === 'list' ? 7 : 3} className="input" /> : !NUMBERS.includes(s.type) ? (
+                      <input {...props} {...INPUT[s.type]} className="input" />
+                    ) : (
                       <div className="flex items-center gap-2">
                         <input {...props} type="number" min={s.min} max={s.max} step={s.type === 'whole' ? 1 : 0.01} className="input w-32" />
                         <span className="text-sm text-[#5B6478]">{s.type === 'percent' ? '%' : 'days'}</span>
                       </div>
                     )}
                     {errors[s.key] && <p className="text-xs text-red-700 mt-1" role="alert">{errors[s.key]}</p>}
-                    <p className="field-hint">{s.hint}</p>
+                    {s.hint && <p className="field-hint">{s.hint}</p>}
                     {s.key === 'markup_percent' && Number(form[s.key]) >= 0 && form[s.key] !== '' && (
                       <p className="text-sm font-semibold text-[#0B1E63] mt-1" aria-live="polite">
                         Talent rate {formatMoney(100)} → client pays {formatMoney(100 + Number(form[s.key]))} → UniPact keeps {formatMoney(Number(form[s.key]))}
@@ -81,7 +90,7 @@ const AdminSettingsPanel = () => {
                     )}
                     <p className="text-xs text-[#5B6478] mt-1">
                       {s.updated_at && <>Last changed {formatDate(s.updated_at)}{s.updated_by && ` by ${s.updated_by}`}. </>}
-                      {!isDefault && (
+                      {!isDefault && s.default !== '' && (
                         <button type="button" onClick={() => setForm((f) => ({ ...f, [s.key]: asText({ ...s, value: s.default }) }))} className="text-[#00729F] font-semibold underline">
                           Put back the original
                         </button>
@@ -91,6 +100,15 @@ const AdminSettingsPanel = () => {
                 );
               })}
             </div>
+            {changed.some((s) => s.bank) && (
+              <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
+                <p className="text-sm text-[#0A1748]"><strong>Clients will pay into this account.</strong> Check it against your bank app or statement. Every admin is emailed about the change.</p>
+                <label className="field-label mt-3" htmlFor="set-account-again">Type the account number again</label>
+                <input id="set-account-again" value={accountAgain} onChange={(e) => setAccountAgain(e.target.value)} onPaste={(e) => e.preventDefault()}
+                  inputMode="numeric" autoComplete="off" className="input sm:max-w-xs" />
+                {errors.confirm_account_number && <p className="text-xs text-red-700 mt-1" role="alert">{errors.confirm_account_number}</p>}
+              </div>
+            )}
             <button type="button" onClick={() => save(group, changed)} disabled={changed.length === 0 || Boolean(busy)} className="btn-primary btn-sm mt-5">
               {busy === group ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save {group.toLowerCase()}
             </button>

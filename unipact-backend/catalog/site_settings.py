@@ -6,6 +6,9 @@ Secrets, keys and anything a wrong value could lock people out with stay in the 
 """
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from rest_framework.exceptions import ValidationError
 
 UNIVERSITIES = [
@@ -15,7 +18,18 @@ UNIVERSITIES = [
     'Universiti Teknologi MARA (UiTM)', 'Universiti Kuala Lumpur (UniKL)', 'UCSI University', 'Other Institution',
 ]
 
-# type: percent, whole (number) or list (one per line). `public` ones are sent to the sign-up and project forms.
+QUOTATION_TERMS = [
+    'This quotation is valid until the date above. Prices are in Malaysian Ringgit (RM).',
+    'Work on each milestone starts once its payment is received (FPX, DuitNow QR, card or bank transfer).',
+    'Each deliverable includes 2 rounds of minor revisions unless stated otherwise above. Changes in scope are quoted separately through a Change Request.',
+    'The client accepts or requests a revision within 5 working days of delivery; no reply in that time counts as acceptance.',
+    'Rights in the deliverables pass to the client once each milestone is paid in full. Software includes 30 days of free bug '
+    'fixes after acceptance.',
+    'This quotation is governed by the UniPact Client Service Agreement.',
+]
+
+# `django` names the server setting that is the default. type: percent, whole (number), text, lines (a text box),
+# email, phone, account (bank account number) or list (one per line). `public` ones are sent to the sign-up and project forms.
 SETTINGS = {
     'markup_percent': {
         'group': 'Pricing', 'label': 'UniPact’s percentage on top of the talent rate', 'type': 'percent', 'default': '40',
@@ -23,14 +37,41 @@ SETTINGS = {
         'hint': 'Talent rate RM100 at 40% means the client pays RM140. A change applies to new quotations and new projects only. '
                 'Packages with a fixed client price (such as Bronze) keep that price, so there the talent’s pay changes instead unless it is filled in too.',
     },
+    'company_address': {
+        'group': 'Company details', 'label': 'Address', 'type': 'lines', 'django': 'INVOICE_ISSUER_ADDRESS',
+        'hint': 'Printed on new documents. The signed agreements and the Terms page have their own wording and do not change.',
+    },
+    'contact_email': {
+        'group': 'Company details', 'label': 'Email', 'type': 'email', 'django': 'UNIPACT_CONTACT_EMAIL',
+        'hint': 'Printed at the top of new documents.',
+    },
+    'contact_phone': {
+        'group': 'Company details', 'label': 'Phone', 'type': 'phone', 'django': 'UNIPACT_CONTACT_PHONE', 'optional': True,
+        'hint': 'Printed at the top of new documents. Leave it empty to print none.',
+    },
+    'bank_name': {'group': 'Bank account', 'label': 'Bank', 'type': 'text', 'django': 'UNIPACT_BANK_NAME', 'bank': True},
+    'bank_account_name': {'group': 'Bank account', 'label': 'Account name', 'type': 'text', 'django': 'UNIPACT_BANK_ACCOUNT_NAME', 'bank': True},
+    'bank_account_number': {
+        'group': 'Bank account', 'label': 'Account number', 'type': 'account', 'django': 'UNIPACT_BANK_ACCOUNT_NUMBER', 'bank': True,
+        'hint': 'Clients pay into this account. Invoices already sent keep the account they were sent with.',
+    },
     'quotation_valid_days': {
-        'group': 'Quotations', 'label': 'How many days a quotation is valid', 'type': 'whole', 'default': 30, 'min': 1, 'max': 365,
+        'group': 'Quotations and invoices', 'label': 'How many days a quotation is valid', 'type': 'whole', 'default': 30, 'min': 1, 'max': 365,
         'hint': 'Filled in on each new quotation. You can still change the date on any one of them.',
     },
     'quotation_excluded': {
-        'group': 'Quotations', 'label': 'Usual “Not included” lines', 'type': 'list',
+        'group': 'Quotations and invoices', 'label': 'Usual “Not included” lines', 'type': 'list',
         'default': ['Social media management and posting', 'Paid ad campaigns'], 'optional': True,
         'hint': 'Filled in on a new quotation when the package doesn’t say what is not included.',
+    },
+    'quotation_terms': {
+        'group': 'Quotations and invoices', 'label': 'Quotation terms', 'type': 'list', 'max_length': 400, 'default': QUOTATION_TERMS,
+        'hint': 'Printed on quotations sent from now on. The 5 working days and 2 rounds of revisions are also in the Client Service '
+                'Agreement, so change them only together with your lawyer.',
+    },
+    'invoice_due_days': {
+        'group': 'Quotations and invoices', 'label': 'How many days a client has to pay an invoice', 'type': 'whole',
+        'django': 'INVOICE_DUE_DAYS', 'min': 0, 'max': 90, 'hint': 'Applies to new invoices. 0 means payable straight away.',
     },
     'skills': {
         'group': 'Lists', 'label': 'Talent skills', 'type': 'list', 'public': True,
@@ -60,10 +101,16 @@ def stored():
     return dict(SiteSetting.objects.filter(key__in=SETTINGS).values_list('key', 'value'))
 
 
+def default(key):
+    spec = SETTINGS[key]
+    value = getattr(settings, spec['django']) if 'django' in spec else spec['default']
+    return value or settings.SUPPORT_EMAIL if key == 'contact_email' else value
+
+
 def get(key):
     from .models import SiteSetting
     row = SiteSetting.objects.filter(key=key).first()
-    return row.value if row else SETTINGS[key]['default']
+    return row.value if row else default(key)
 
 
 def markup_percent():
@@ -93,6 +140,26 @@ def clean(key, value):
         if len(lines) > 300:
             fail('That is more than 300 lines.')
         return lines
+    if spec['type'] in ('text', 'lines', 'email', 'phone', 'account'):
+        if not isinstance(value, str):
+            fail('Write some text.')
+        text = '\n'.join(line for line in (' '.join(raw.split()) for raw in value.splitlines()) if line)
+        if not text:
+            return '' if spec.get('optional') else fail('This can’t be empty.')
+        if len(text) > 255 or ('\n' in text and spec['type'] != 'lines'):
+            fail('This is too long.')
+        if spec['type'] == 'email':
+            try:
+                validate_email(text)
+            except DjangoValidationError:
+                fail('Enter a full email address.')
+        if spec['type'] == 'phone' and not (set(text) <= set('+0123456789 -()') and 8 <= sum(c.isdigit() for c in text) <= 15):
+            fail('Enter a phone number, e.g. +60 12-345 6789.')
+        if spec['type'] == 'account':
+            text = text.replace(' ', '').replace('-', '')
+            if not (text.isascii() and text.isdigit() and 6 <= len(text) <= 20):
+                fail('Enter the account number, digits only.')
+        return text
     try:
         number = Decimal(str(value).strip())
     except InvalidOperation:

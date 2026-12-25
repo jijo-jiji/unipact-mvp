@@ -2,11 +2,11 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.db import transaction as db_transaction
 from django.utils import timezone
 
-from . import pdf
+from catalog import site_settings
+from . import issuer, pdf
 from .models import Invoice
 from .numbering import QUOTATIONS_AND_INVOICES, next_number
 
@@ -15,7 +15,8 @@ ZERO = Decimal('0')
 
 def invoicing_enabled():
     """Invoices go out automatically only once UniPact's bank details are configured."""
-    return bool(settings.UNIPACT_BANK_NAME and settings.UNIPACT_BANK_ACCOUNT_NAME and settings.UNIPACT_BANK_ACCOUNT_NUMBER)
+    details = issuer.current()
+    return bool(details['bank_name'] and details['bank_account_name'] and details['bank_account_number'])
 
 
 def open_invoice(campaign):
@@ -82,6 +83,7 @@ def issue_project_invoice(campaign, amount, description='', milestone=None):
                 return invoice, False
         Invoice.objects.filter(pk__in=[i.pk for i in current]).update(status=Invoice.Status.VOID)
 
+        details = issuer.current()
         company, client, quotation = campaign.company, client_details(campaign.company), accepted_quotation(campaign)
         lines, discount, paid_in_advance = _what_is_invoiced(campaign, amount, milestone)
         invoice = Invoice.objects.create(
@@ -89,7 +91,7 @@ def issue_project_invoice(campaign, amount, description='', milestone=None):
             company=company,
             campaign=campaign,
             amount=amount,
-            due_date=timezone.localdate() + timedelta(days=settings.INVOICE_DUE_DAYS),
+            due_date=timezone.localdate() + timedelta(days=site_settings.get('invoice_due_days')),
             bill_to_name=company.company_name,
             bill_to_email=company.user.email,
             bill_to_registration=client['registration'],
@@ -97,9 +99,10 @@ def issue_project_invoice(campaign, amount, description='', milestone=None):
             bill_to_attention=client['attention'],
             project_title=campaign.title,
             service_fee_percent=campaign.resolved_fee_percent(),
-            bank_name=settings.UNIPACT_BANK_NAME,
-            bank_account_name=settings.UNIPACT_BANK_ACCOUNT_NAME,
-            bank_account_number=settings.UNIPACT_BANK_ACCOUNT_NUMBER,
+            issuer=details,
+            bank_name=details['bank_name'],
+            bank_account_name=details['bank_account_name'],
+            bank_account_number=details['bank_account_number'],
             quotation_number=quotation.number if quotation else '',
             po_number=quotation.po_number if quotation else '',
             description=description[:255],
@@ -146,6 +149,11 @@ def settle_invoices(campaign):
 
 
 def render_invoice_pdf(invoice):
+    with issuer.printed_as(invoice.issuer):
+        return _draw(invoice)
+
+
+def _draw(invoice):
     issued = timezone.localtime(invoice.issued_at).date()
     days = (invoice.due_date - issued).days
     lines = invoice.line_items or [_line(

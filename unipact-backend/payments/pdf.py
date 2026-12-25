@@ -105,10 +105,12 @@ def short_date(value):
 
 def issuer_lines(contact=False):
     """UniPact's registration number, address and website, as printed on every document."""
-    contacts = ['unipact.my']
+    from .issuer import details as issuer_details
+
+    details, contacts = issuer_details(), ['unipact.my']
     if contact:
-        contacts += [c for c in (settings.UNIPACT_CONTACT_EMAIL or settings.SUPPORT_EMAIL, settings.UNIPACT_CONTACT_PHONE) if c]
-    return [f"Reg. No. {settings.INVOICE_ISSUER_REGISTRATION_NO}", settings.INVOICE_ISSUER_ADDRESS, ' · '.join(contacts)]
+        contacts += [c for c in (details['contact_email'], details['contact_phone']) if c]
+    return [f"Reg. No. {settings.INVOICE_ISSUER_REGISTRATION_NO}", details['company_address'], ' · '.join(contacts)]
 
 
 def header(title, meta):

@@ -240,6 +240,21 @@ def bank_details_changed(user, student_profile):
     )
 
 
+def unipact_bank_changed(changed_by, before, after):
+    """UniPact's own account, which clients pay into. Every admin hears of it, including the one who did it."""
+    from users.models import User
+
+    send_email(
+        list(User.objects.filter(role=User.Role.ADMIN, is_active=True).values_list('email', flat=True)) + [settings.SUPPORT_EMAIL],
+        'UniPact bank account changed', 'The bank account clients pay into was changed',
+        [f'{changed_by.email} changed it in the admin hub. New invoices show the new account.'],
+        details=[(f'{label} {name}', details[key]) for label, details in (('New', after), ('Old', before))
+                 for name, key in (('bank', 'bank_name'), ('account name', 'bank_account_name'), ('account number', 'bank_account_number'))],
+        note='If nobody on your team meant to do this, change it back now and change the password of the account named above.',
+        action_label='Check the settings', action_path='/admin/settings',
+    )
+
+
 # ------------------------------------------------------------------
 # V3.0 projects
 # ------------------------------------------------------------------

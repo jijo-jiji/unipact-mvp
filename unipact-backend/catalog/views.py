@@ -6,10 +6,18 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from users.models import SystemLog, User
+from unipact_backend import notifications
 from users.utils import log_event
 from . import site_settings
 from .models import Package, SiteSetting
 from .serializers import ClientPackageSerializer, PackageSerializer
+
+
+BANK_KEYS = [key for key, spec in site_settings.SETTINGS.items() if spec.get('bank')]
+
+
+def mask(number):
+    return f'****{number[-4:]}' if number else ''
 
 
 class IsAdmin(permissions.BasePermission):
@@ -26,7 +34,7 @@ class OptionsView(APIView):
 
     def get(self, request):
         changed = site_settings.stored()
-        return Response({key: changed.get(key, spec['default']) for key, spec in site_settings.SETTINGS.items() if spec.get('public')})
+        return Response({key: changed.get(key, site_settings.default(key)) for key, spec in site_settings.SETTINGS.items() if spec.get('public')})
 
 
 class SettingsView(APIView):
@@ -35,28 +43,60 @@ class SettingsView(APIView):
     def get(self, request):
         rows = {row.key: row for row in SiteSetting.objects.select_related('updated_by')}
         return Response([{
-            'key': key, **{k: spec.get(k) for k in ('group', 'label', 'type', 'hint', 'min', 'max', 'default')},
-            'value': rows[key].value if key in rows else spec['default'],
+            'key': key, **{k: spec.get(k) for k in ('group', 'label', 'type', 'hint', 'min', 'max', 'bank')}, 'default': site_settings.default(key),
+            'value': rows[key].value if key in rows else site_settings.default(key),
             'updated_at': rows[key].updated_at if key in rows else None,
             'updated_by': rows[key].updated_by.email if key in rows and rows[key].updated_by else None,
         } for key, spec in site_settings.SETTINGS.items()])
 
     def patch(self, request):
-        unknown = [key for key in request.data if key not in site_settings.SETTINGS]
+        sent = {key: value for key, value in request.data.items() if key != self.CONFIRM}
+        unknown = [key for key in sent if key not in site_settings.SETTINGS]
         if unknown:
             raise ValidationError({unknown[0]: ['There is no setting with this name.']})
         # Everything is checked before anything is saved
-        cleaned = {key: site_settings.clean(key, value) for key, value in request.data.items()}
+        cleaned = {key: site_settings.clean(key, value) for key, value in sent.items()}
+        bank_before = self.check_bank(request, cleaned)
         with transaction.atomic():
             for key, value in cleaned.items():
                 before = site_settings.get(key)
                 if value == before:
                     continue
                 SiteSetting.objects.update_or_create(key=key, defaults={'value': value, 'updated_by': request.user})
-                change = f'{before} to {value}' if not isinstance(value, list) else f'{len(before)} to {len(value)} lines'
+                spec = site_settings.SETTINGS[key]
+                if key == 'bank_account_number':
+                    before, value = mask(before), mask(value)
+                change = f'{before or "empty"} to {value or "empty"}' if not isinstance(value, list) else f'{len(before)} to {len(value)} lines'
+                if spec.get('bank'):
+                    log_event(SystemLog.Category.SECURITY, SystemLog.Level.WARNING, f"{request.user.email} changed UniPact’s bank account, {spec['label'].lower()}: {change}")
+                    continue
                 log_event(SystemLog.Category.FINANCIAL if site_settings.SETTINGS[key]['group'] == 'Pricing' else SystemLog.Category.GROWTH,
                           SystemLog.Level.INFO, f"{request.user.email} changed the setting “{site_settings.SETTINGS[key]['label']}”: {change}")
+        if bank_before:
+            notifications.unipact_bank_changed(request.user, bank_before, self.bank())
         return self.get(request)
+
+    CONFIRM = 'confirm_account_number'
+
+    @staticmethod
+    def bank():
+        details = {key: site_settings.get(key) for key in BANK_KEYS}
+        return {**details, 'bank_account_number': mask(details['bank_account_number'])}
+
+    def check_bank(self, request, cleaned):
+        """Client money follows these details. The account number is typed twice, and the old details are
+        returned so every admin can be told. None when the bank isn't changing."""
+        now = {key: site_settings.get(key) for key in BANK_KEYS}
+        after = {**now, **{key: cleaned[key] for key in BANK_KEYS if key in cleaned}}
+        if after == now:
+            return None
+        for key, value in after.items():
+            if not value:
+                raise ValidationError({key: ['Fill in the bank, account name and account number together.']})
+        typed = str(request.data.get(self.CONFIRM) or '').replace(' ', '').replace('-', '')
+        if typed != after['bank_account_number']:
+            raise ValidationError({self.CONFIRM: ['Type the account number again. The two numbers must match.']})
+        return self.bank()
 
 
 class PackageListView(APIView):

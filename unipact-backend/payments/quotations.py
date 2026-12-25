@@ -12,7 +12,8 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from . import pdf
+from catalog import site_settings
+from . import issuer, pdf
 from .models import Quotation
 from .numbering import QUOTATIONS_AND_INVOICES, next_number
 
@@ -58,7 +59,7 @@ def clean_discount(value, subtotal):
 def clean_talent_rates(items, quotation):
     """(each line's talent rate, what the talent are paid in all). A line without a rate gets the one its
     price works back to at UniPact's percentage. A discount comes out of UniPact's share, not the talent's."""
-    from catalog import pricing, site_settings
+    from catalog import pricing
 
     markup, rates, pay = site_settings.markup_percent(), [], Decimal('0')
     for sent, line in zip(items, quotation.line_items):
@@ -99,6 +100,7 @@ def send(quotation):
         quotation.sent_at = timezone.now()
         if not quotation.number:
             quotation.number = next_number(QUOTATIONS_AND_INVOICES)
+        quotation.terms, quotation.issuer = '\n'.join(site_settings.get('quotation_terms')), issuer.current()
         quotation.save()
     notifications.quotation_sent(quotation, render_quotation_pdf(quotation))
     return quotation
@@ -174,23 +176,10 @@ def request_changes(quotation, user, message):
 
 
 def default_valid_until():
-    from catalog import site_settings
-
     return timezone.localdate() + timedelta(days=site_settings.get('quotation_valid_days'))
 
 
 # Printed on every quotation, from UniPact's quotation template
-TERMS = [
-    'This quotation is valid until the date above. Prices are in Malaysian Ringgit (RM).',
-    'Work on each milestone starts once its payment is received (FPX, DuitNow QR, card or bank transfer).',
-    'Each deliverable includes 2 rounds of minor revisions unless stated otherwise above. Changes in scope are quoted separately through a Change Request.',
-    'The client accepts or requests a revision within 5 working days of delivery; no reply in that time counts as acceptance.',
-    'Rights in the deliverables pass to the client once each milestone is paid in full. Software includes 30 days of free bug '
-    'fixes after acceptance.',
-    'This quotation is governed by the UniPact Client Service Agreement.',
-]
-
-
 def payment_schedule(quotation):
     """[(what is paid for, amount)]"""
     from campaigns.utils import split_by_percent
@@ -201,7 +190,19 @@ def payment_schedule(quotation):
     return [(m['title'], amount) for m, amount in zip(quotation.milestones, amounts)]
 
 
+def terms_of(quotation):
+    """The terms it was sent with. A draft shows today's; one sent before they were kept had the original ones."""
+    if quotation.status == Quotation.Status.DRAFT:
+        return site_settings.get('quotation_terms')
+    return pdf.lines_of(quotation.terms) or site_settings.QUOTATION_TERMS
+
+
 def render_quotation_pdf(quotation):
+    with issuer.printed_as(issuer.current() if quotation.status == Quotation.Status.DRAFT else quotation.issuer):
+        return _draw(quotation)
+
+
+def _draw(quotation):
     from .invoices import client_details
 
     company = quotation.campaign.company
@@ -239,7 +240,7 @@ def render_quotation_pdf(quotation):
     if quotation.delivery:
         story += [*pdf.section('DELIVERY'), pdf.p(quotation.delivery)]
     story += [
-        *pdf.section('TERMS'), *pdf.bullets(TERMS),
+        *pdf.section('TERMS'), *pdf.bullets(terms_of(quotation)),
         *pdf.section('ACCEPTANCE', needs=190), pdf.p('We accept this quotation and the terms above. Please proceed.'),
         *pdf.signatures(
             pdf.signature('ACCEPTED BY CLIENT', name=quotation.accepted_name, organisation=company.company_name,

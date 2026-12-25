@@ -135,6 +135,7 @@ class Invoice(models.Model):
     bill_to_email = models.EmailField()
     project_title = models.CharField(max_length=255)
     service_fee_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    issuer = models.JSONField(default=dict, blank=True)  # UniPact's details that day (payments/issuer.py)
     bank_name = models.CharField(max_length=100)
     bank_account_name = models.CharField(max_length=255)
     bank_account_number = models.CharField(max_length=50)
@@ -198,6 +199,9 @@ class Quotation(models.Model):
     scope_notes = models.TextField(blank=True)
     client_needs = models.TextField(blank=True)  # what UniPact needs from the client to start, one per line
     delivery = models.TextField(blank=True)
+    # Fixed when it is sent: the terms, and UniPact's address and contact details (payments/issuer.py)
+    terms = models.TextField(blank=True)
+    issuer = models.JSONField(default=dict, blank=True)
 
     # For admins only: the talent rate for each line, in the same order, and what they are paid in all.
     # Empty on quotations from before talent rates, which leave the project's own fee rule alone
@@ -252,6 +256,7 @@ class IssuedDocument(models.Model):
     party_name = models.CharField(max_length=255)
     amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     data = models.JSONField(default=dict)
+    issuer = models.JSONField(default=dict, blank=True)  # UniPact's details that day (payments/issuer.py)
     issued_on = models.DateField()
     created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, related_name='documents_created')
     created_at = models.DateTimeField(auto_now_add=True)
