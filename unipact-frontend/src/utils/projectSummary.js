@@ -1,4 +1,5 @@
 // The headline numbers and "what's next" line of a project, for the client's and the student's pages.
+import { projectPrice } from './catalog';
 import { formatDate, formatMoney } from './format';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -41,8 +42,8 @@ export const clientStats = (campaign, isClubFlow) => {
   const noEscrow = isClubFlow || !escrow;
   return [
     {
-      label: 'Project fee',
-      value: formatMoney(campaign.budget),
+      label: 'Project price',
+      value: projectPrice(campaign),
       className: 'text-[#0B1E63]',
       note: noEscrow
         ? null
@@ -55,10 +56,10 @@ export const clientStats = (campaign, isClubFlow) => {
     noEscrow
       ? { label: 'Club applications', value: (campaign.applications || []).length, className: 'text-[#00729F]', note: null }
       : {
-        label: 'Paid to your team',
+        label: 'Released from escrow',
         value: formatMoney(escrow.released),
         className: 'text-emerald-600',
-        note: `of their ${formatMoney(campaign.student_pool)} share`,
+        note: `of ${formatMoney(campaign.budget)}, for approved milestones`,
       },
     isClubFlow ? { label: 'Awarded to', value: campaign.guild || 'Not awarded yet', className: 'text-[#00729F]', note: null } : {
       label: 'Milestones approved',
@@ -85,7 +86,7 @@ export const studentStats = (campaign, payouts) => {
       label: 'Team pay',
       value: formatMoney(campaign.student_pool ?? campaign.budget),
       className: 'text-[#0B1E63]',
-      note: campaign.student_pool ? `After the ${campaign.service_fee_percent}% UniPact fee` : null,
+      note: null,
     },
     {
       label: 'Your payouts',

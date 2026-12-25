@@ -14,6 +14,7 @@ from campaigns.milestones import auto_accept_due, review_due_at
 from campaigns.models import Campaign, Milestone
 from campaigns.workdays import MALAYSIA, add_working_days
 from payments.models import Payout, Transaction
+from payments.serializers import PayoutSerializer
 from payments.payouts import due_at, send_payout_reminders
 from users.models import CompanyProfile, StudentProfile, User
 
@@ -126,8 +127,11 @@ class AgreementDeadlineTests(APITestCase):
             res = self.review(self.company_user, 'approve')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual((res.data['milestone']['status'], res.data['milestone']['auto_approved']), ('APPROVED', False))
-        self.assertIsNotNone(res.data['payouts'][0]['due_at'])
-        self.assertFalse(res.data['payouts'][0]['is_overdue'])
+        # The payouts (talent pay and bank details) are for admins, not for the client who approved
+        self.assertEqual(res.data['payouts'], [])
+        payout = PayoutSerializer(Payout.objects.get(milestone=self.milestone)).data
+        self.assertIsNotNone(payout['due_at'])
+        self.assertFalse(payout['is_overdue'])
 
     def test_admins_are_reminded_once_before_a_payout_is_late(self):
         payout = Payout.objects.create(campaign=self.campaign, student=self.student, milestone=self.milestone, amount=900)

@@ -24,6 +24,7 @@ urlpatterns = [
     path('api/payments/', include('payments.urls')),
     path('api/impact/', include('impact.urls')),
     path('api/outreach/', include('outreach.urls')),
+    path('api/catalog/', include('catalog.urls')),
 ]
 
 # Serve uploaded files (deliverables, client assets, reports) during development only.

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import PublicNav from '../components/PublicNav';
 import SiteFooter from '../components/SiteFooter';
 import { LEGAL } from '../utils/legal';
-import { SERVICE_FEE_PERCENT } from '../utils/constants';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 /*
@@ -232,7 +231,7 @@ export const TermsPage = () => {
           <li>Posting a project is free.</li>
           <li>The Client pays for each milestone in full before work on it starts. On UniPact this is collected as the project fee when the Client confirms its team, unless UniPact has agreed a different schedule with the Client in writing, such as a monthly retainer paid in advance.</li>
           <li>Clients can pay online by FPX through toyyibPay, or by bank transfer against a UniPact invoice. UniPact pays the payment gateway&apos;s fees. Ad spend on Meta, Google or other platforms is paid by the Client directly to those platforms, not through UniPact.</li>
-          <li>UniPact holds the Client&apos;s payment and releases the Talent&apos;s share only when the milestone is accepted. UniPact keeps a service fee from each project fee for matching and managing the project (currently {SERVICE_FEE_PERCENT}%, unless a different fee is agreed for that project).</li>
+          <li>UniPact holds the Client&apos;s payment and releases the Talent&apos;s share only when the milestone is accepted. The price the Client is quoted is the total they pay. It includes the Talent&apos;s pay and UniPact&apos;s service charge for matching and managing the project. The Talent are shown their own pay before they accept a project.</li>
           <li>Talent are paid by bank transfer within 7 working days after the Client accepts the milestone, split between team members by their agreed shares. Talent must keep their bank details up to date; payouts go to the account on file, and we may pause a payout to confirm a recent change of bank details.</li>
           <li>If a Client refuses to pay for work that matches the Job Order, UniPact still pays the Talent for accepted milestones and handles the dispute with the Client.</li>
           <li>If UniPact cannot deliver a milestone that matches the Job Order after the included revisions, the Client gets a full refund of that milestone&apos;s payment. Otherwise, except where the law requires, payments for accepted milestones are not refundable.</li>

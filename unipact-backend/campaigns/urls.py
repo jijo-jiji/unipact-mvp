@@ -1,6 +1,6 @@
 from django.urls import path
 from .views import (
-    CampaignListCreateView, CampaignDetailView, ApplicationCreateView,
+    CampaignListCreateView, CampaignDetailView, RepeatCampaignView, ApplicationCreateView,
     AwardApplicationView, DeliverableCreateView, MarkCampaignCompletedView, MyApplicationsView,
     AdminMatchmakingAssignView, FinalizeMatchView, StudentAssignedJobsView,
     StudentSubmitDeliverableView, ClientAssetView, RespondMatchOfferView,
@@ -15,6 +15,7 @@ from .messaging import (
 urlpatterns = [
     path('', CampaignListCreateView.as_view(), name='campaign_list_create'),
     path('<int:pk>/', CampaignDetailView.as_view(), name='campaign_detail'),
+    path('<int:campaign_id>/repeat/', RepeatCampaignView.as_view(), name='campaign_repeat'),
     path('<int:campaign_id>/apply/', ApplicationCreateView.as_view(), name='application_create'),
     path('applications/me/', MyApplicationsView.as_view(), name='my_applications'),
     path('application/<int:application_id>/award/', AwardApplicationView.as_view(), name='award_application'),

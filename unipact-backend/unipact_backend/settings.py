@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     'payments',
     'impact',
     'outreach',
+    'catalog',
 
     'rest_framework_simplejwt',
     'django_filters',
@@ -216,6 +217,7 @@ STORAGES = {
 MAX_DOCUMENT_UPLOAD_MB = int(os.getenv('MAX_DOCUMENT_UPLOAD_MB', '10'))
 MAX_PROJECT_FILE_UPLOAD_MB = int(os.getenv('MAX_PROJECT_FILE_UPLOAD_MB', '500'))
 MAX_IMAGE_UPLOAD_MB = int(os.getenv('MAX_IMAGE_UPLOAD_MB', '5'))
+# Projects from before the talent rate + percentage rule (catalog/site_settings.py: markup_percent) only.
 # Default UniPact cut of a project's full fee (percent). Per-campaign overrides live on Campaign.platform_fee_percent.
 DEFAULT_PLATFORM_FEE_PERCENT = os.getenv('DEFAULT_PLATFORM_FEE_PERCENT', '10')
 # The card checkout is a simulation that marks payments as paid without collecting any money.

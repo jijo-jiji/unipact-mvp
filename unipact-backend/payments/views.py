@@ -713,7 +713,7 @@ class AdminQuotationListCreateView(APIView):
         quotation.save()
         if str(request.data.get('send', '')).lower() in ('true', '1'):
             quotations.send(quotation)
-        return Response(QuotationSerializer(quotation).data, status=status.HTTP_201_CREATED)
+        return Response(QuotationSerializer(quotation, context={'request': request}).data, status=status.HTTP_201_CREATED)
 
     @staticmethod
     def fill(quotation, data):
@@ -723,11 +723,12 @@ class AdminQuotationListCreateView(APIView):
         quotation.line_items, subtotal = quotations.clean_line_items(data.get('line_items'))
         quotation.discount = quotations.clean_discount(data.get('discount'), subtotal)
         quotation.total = subtotal - quotation.discount
+        quotation.talent_rates, quotation.talent_pay = quotations.clean_talent_rates(data.get('line_items'), quotation)
         quotation.payment_terms = data.get('payment_terms') or quotation.Terms.SINGLE
         if quotation.payment_terms not in quotation.Terms.values:
             raise ValidationError({'payment_terms': ['Choose one payment or paying by milestone.']})
         quotation.milestones = quotations.clean_milestones(quotation.payment_terms, data.get('milestones'))
-        for field in ('included', 'excluded', 'scope_notes'):
+        for field in ('included', 'excluded', 'scope_notes', 'client_needs', 'delivery'):
             setattr(quotation, field, str(data.get(field) or '').strip()[:4000])
         quotation.prepared_by = str(data.get('prepared_by') or '').strip()[:150]
         try:
@@ -749,7 +750,7 @@ class AdminQuotationDetailView(APIView):
             return Response({"error": "Only a draft can be edited. Write a revision instead."}, status=status.HTTP_400_BAD_REQUEST)
         AdminQuotationListCreateView.fill(quotation, request.data)
         quotation.save()
-        return Response(QuotationSerializer(quotation).data)
+        return Response(QuotationSerializer(quotation, context={'request': request}).data)
 
 
 class AdminQuotationSendView(APIView):
@@ -764,7 +765,7 @@ class AdminQuotationSendView(APIView):
         quotations.send(quotation)
         log_event(SystemLog.Category.FINANCIAL, SystemLog.Level.INFO,
                   f"Quotation {quotation.number} sent: RM {quotation.total} for '{quotation.campaign.title}'")
-        return Response(QuotationSerializer(quotation).data)
+        return Response(QuotationSerializer(quotation, context={'request': request}).data)
 
 
 class QuotationAcceptView(APIView):
@@ -788,7 +789,7 @@ class QuotationAcceptView(APIView):
         quotation = quotations.accept(quotation, request.user, name, request.data.get('po_number', ''), po_document)
         log_event(SystemLog.Category.FINANCIAL, SystemLog.Level.SUCCESS,
                   f"Quotation {quotation.number} accepted by {name} ({quotation.campaign.company.company_name}), RM {quotation.total}")
-        return Response(QuotationSerializer(quotation).data)
+        return Response(QuotationSerializer(quotation, context={'request': request}).data)
 
 
 class QuotationRequestChangesView(APIView):
@@ -799,7 +800,7 @@ class QuotationRequestChangesView(APIView):
 
         quotation = _quotation_for(request, quotation_id, client_action=True)
         quotation = quotations.request_changes(quotation, request.user, request.data.get('message', ''))
-        return Response(QuotationSerializer(quotation).data)
+        return Response(QuotationSerializer(quotation, context={'request': request}).data)
 
 
 class QuotationPdfView(APIView):

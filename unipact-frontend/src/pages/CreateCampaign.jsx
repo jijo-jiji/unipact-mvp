@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { Code2, Video, Plus, Trash2, ArrowLeft, Upload, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { Code2, Video, Plus, Trash2, ArrowLeft, Upload, CheckCircle2, Loader2, AlertCircle, Package, PenLine } from 'lucide-react';
 import api from '../api/client';
 import WorkspaceNav from '../components/WorkspaceNav';
+import PackagePicker from '../components/PackagePicker';
 import { getErrorMessage } from '../utils/format';
+import { hasMainPackage, isOnRequest, packagePayload, useOptions } from '../utils/catalog';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 const DEFAULT_DELIVERABLES = {
@@ -20,8 +22,6 @@ const DEFAULT_DELIVERABLES = {
     'Campaign performance summary',
   ],
 };
-
-const PLATFORMS = ['TikTok', 'Instagram Reels', 'YouTube Shorts', 'LinkedIn', 'Xiaohongshu'];
 
 const StepHeading = ({ number, title, description }) => (
   <div className="flex items-start gap-3 mb-4">
@@ -51,7 +51,7 @@ const CreateCampaign = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const [softwareSubType, setSoftwareSubType] = useState('Landing Page / Website');
+  const [softwareSubType, setSoftwareSubType] = useState('');
   const [techStack, setTechStack] = useState('React, Django, PostgreSQL');
   const [projectOutcome, setProjectOutcome] = useState('');
 
@@ -60,6 +60,24 @@ const CreateCampaign = () => {
 
   const [deliverables, setDeliverables] = useState(DEFAULT_DELIVERABLES.SOFTWARE_DEVELOPMENT);
   const [assetFile, setAssetFile] = useState(null);
+
+  // Ready-made packages with a price, or 'custom' for anything else (the full brief below)
+  const { platforms, software_types: softwareTypes } = useOptions();
+  const [packages, setPackages] = useState(null); // null while loading
+  const [mode, setMode] = useState('package');
+  const [order, setOrder] = useState({ selected: {}, answers: {} });
+  useEffect(() => {
+    let cancelled = false;
+    const show = (list) => {
+      if (cancelled) return;
+      setPackages(list);
+      if (!list.some((p) => !p.is_addon)) setMode('custom');
+    };
+    api.get('/catalog/packages/').then((res) => show(res.data)).catch(() => show([]));
+    return () => { cancelled = true; };
+  }, []);
+  const byPackage = mode === 'package';
+  const onRequest = byPackage && isOnRequest(packages || [], order.selected);
 
   const isDev = category === 'SOFTWARE_DEVELOPMENT';
 
@@ -79,33 +97,52 @@ const CreateCampaign = () => {
 
     const requirements = deliverables.map((d) => d.trim()).filter(Boolean);
     const skills = techStack.split(',').map((s) => s.trim()).filter(Boolean);
+    if (byPackage) {
+      if (!hasMainPackage(packages || [], order.selected)) return fail('Choose at least one package, or “Something else”.');
+      return post({
+        ...packagePayload(packages, order),
+        title: title.trim(),
+        description: description.trim(),
+        deadline: deadline || null,
+        ...(onRequest ? { budget: parseFloat(budget) } : {}),
+      }, packages.find((p) => order.selected[p.id] !== undefined)?.category === 'SOFTWARE_DEVELOPMENT');
+    }
     if (isDev && skills.length === 0) return setError('List at least one required skill.');
     if (!isDev && !campaignObjective.trim()) return setError('Please describe the campaign objective.');
     if (requirements.length === 0) return setError('Add at least one deliverable so students know what to hand in.');
     if (!isVolunteer && Number(budget) < 100) return setError('The minimum project budget is RM 100.');
 
+    return post({
+      title: title.trim(),
+      description: description.trim(),
+      type: category,
+      budget: isVolunteer ? 0 : parseFloat(budget),
+      is_volunteer: isVolunteer,
+      deadline: deadline || null,
+      requirements,
+      software_sub_type: isDev ? softwareSubType || softwareTypes[0] : null,
+      required_skills: isDev ? skills : [],
+      project_outcome: isDev ? projectOutcome : '',
+      campaign_objective: isDev ? '' : campaignObjective,
+      target_platforms: isDev ? [] : targetPlatforms,
+    }, isDev);
+  };
+
+  const fail = (message) => {
+    setError(message);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const post = async (payload, isSoftware) => {
     setLoading(true);
     try {
-      const res = await api.post('/campaigns/', {
-        title: title.trim(),
-        description: description.trim(),
-        type: category,
-        budget: isVolunteer ? 0 : parseFloat(budget),
-        is_volunteer: isVolunteer,
-        deadline: deadline || null,
-        requirements,
-        software_sub_type: isDev ? softwareSubType : null,
-        required_skills: isDev ? skills : [],
-        project_outcome: isDev ? projectOutcome : '',
-        campaign_objective: isDev ? '' : campaignObjective,
-        target_platforms: isDev ? [] : targetPlatforms,
-      });
+      const res = await api.post('/campaigns/', payload);
 
       if (assetFile) {
         const formData = new FormData();
         formData.append('file', assetFile);
         formData.append('title', assetFile.name);
-        formData.append('asset_type', isDev ? 'DOCUMENT' : 'RAW_VIDEO');
+        formData.append('asset_type', isSoftware ? 'DOCUMENT' : 'RAW_VIDEO');
         try {
           await api.post(`/campaigns/${res.data.id}/assets/`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
         } catch {
@@ -115,11 +152,10 @@ const CreateCampaign = () => {
         }
       }
 
-      showToast('Project posted! A UniPact admin will now match the right students.', 'success');
+      showToast(payload.packages ? 'Order sent! UniPact will check it and send you the quotation.' : 'Project posted! A UniPact admin will now match the right students.', 'success');
       navigate(`/manage-campaign/${res.data.id}`);
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not post the project.'));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      fail(getErrorMessage(err, 'Could not post the project.'));
     } finally {
       setLoading(false);
     }
@@ -157,7 +193,7 @@ const CreateCampaign = () => {
         <div className="mb-6">
           <p className="eyebrow mb-1"><span className="eyebrow-dot" /> Free to post</p>
           <h1 className="font-heading text-2xl md:text-3xl font-extrabold">Post a new project</h1>
-          <p className="text-[#5B6478] text-sm mt-1">Tell us what you need. A UniPact admin reviews verified students and proposes the best match for you to confirm.</p>
+          <p className="text-[#5B6478] text-sm mt-1">Choose a package and answer a few questions, or tell us what you need. You pay nothing until you accept our quotation and confirm your team.</p>
         </div>
 
         {error && (
@@ -165,6 +201,53 @@ const CreateCampaign = () => {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {packages === null && <div className="card p-10 text-center text-sm text-[#5B6478]"><Loader2 size={18} className="animate-spin inline mr-2 text-[#00AEEF]" /> Loading packages…</div>}
+          {packages?.some((p) => !p.is_addon) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="group" aria-label="How to describe your project">
+              {[
+                ['package', <Package key="i" size={22} />, 'Choose a package', 'Set prices for videos, events, editing and design.'],
+                ['custom', <PenLine key="i" size={22} />, 'Something else', 'Websites, systems, or anything not in the packages.'],
+              ].map(([value, icon, heading, text]) => (
+                <button key={value} type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setError(''); }}
+                  className={`text-left p-4 rounded-xl border-2 flex items-start gap-3 transition-colors ${mode === value ? 'border-[#00AEEF] bg-white shadow-sm' : 'border-[rgba(10,23,72,0.12)] bg-white/60 hover:border-[#00AEEF]/50'}`}>
+                  <span className={`shrink-0 mt-0.5 ${mode === value ? 'text-[#00AEEF]' : 'text-[#5B6478]'}`}>{icon}</span>
+                  <span><strong className="block">{heading}</strong><span className="text-sm text-[#5B6478]">{text}</span></span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {byPackage && packages && (<>
+            <section className="card p-6 sm:p-8">
+              <StepHeading number={1} title="What do you need?" description="Choose one or more. The price is shown as you go, with UniPact's service included." />
+              <PackagePicker packages={packages} value={order} onChange={setOrder} />
+            </section>
+            <section className="card p-6 sm:p-8 space-y-4">
+              <StepHeading number={2} title="Anything else? (optional)" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="field-label" htmlFor="order-title">Name this project</label>
+                  <input id="order-title" maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Alya's 21st birthday" className="input" />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="order-deadline">Need it by</label>
+                  <input id="order-deadline" type="date" min={today()} value={deadline} onChange={(e) => setDeadline(e.target.value)} className="input" />
+                </div>
+                {onRequest && (
+                  <div>
+                    <label className="field-label" htmlFor="order-budget">Your budget (RM)</label>
+                    <input id="order-budget" type="number" required min={1} step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} className="input" />
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="field-label" htmlFor="order-notes">Notes for the team</label>
+                <textarea id="order-notes" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="input" placeholder="Anything we should know." />
+              </div>
+            </section>
+          </>)}
+
+          {!byPackage && (<>
           <section className="card p-6 sm:p-8">
             <StepHeading number={1} title="Choose a category" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -188,12 +271,8 @@ const CreateCampaign = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="field-label" htmlFor="subtype">Project type</label>
-                  <select id="subtype" value={softwareSubType} onChange={(e) => setSoftwareSubType(e.target.value)} className="input">
-                    <option value="Landing Page / Website">Landing page / website</option>
-                    <option value="ERP">ERP (enterprise resource planning)</option>
-                    <option value="HRMS">HRMS (HR management)</option>
-                    <option value="CRM">CRM (customer relationship management)</option>
-                    <option value="Other Automation Tool">Other automation tool</option>
+                  <select id="subtype" value={softwareSubType || softwareTypes[0]} onChange={(e) => setSoftwareSubType(e.target.value)} className="input">
+                    {softwareTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                   </select>
                 </div>
                 <div>
@@ -215,7 +294,7 @@ const CreateCampaign = () => {
                 <div>
                   <span className="field-label">Target platforms</span>
                   <div className="flex flex-wrap gap-2">
-                    {PLATFORMS.map((p) => {
+                    {platforms.map((p) => {
                       const on = targetPlatforms.includes(p);
                       return (
                         <button key={p} type="button" aria-pressed={on} onClick={() => togglePlatform(p)}
@@ -246,7 +325,7 @@ const CreateCampaign = () => {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#5B6478]">RM</span>
                   <input id="budget" type="number" required min={100} step="50" value={budget} onChange={(e) => setBudget(e.target.value)} className="input pl-11" />
                 </div>
-                <p className="field-hint">Minimum RM 100. This is what the student team is paid.</p>
+                <p className="field-hint">Minimum RM 100. This is the total you pay; UniPact&apos;s service is included.</p>
               </div>
               )}
               <div>
@@ -275,8 +354,10 @@ const CreateCampaign = () => {
             </button>
           </section>
 
+          </>)}
+
           <section className="card p-6 sm:p-8">
-            <StepHeading number={5} title="Share files (optional)" description="Briefs, brand guidelines or raw footage. You can add more later." />
+            <StepHeading number={byPackage ? 3 : 5} title="Share files (optional)" description="Briefs, brand guidelines or raw footage. You can add more later." />
             <label className="block border-2 border-dashed border-[rgba(10,23,72,0.15)] hover:border-[#00AEEF] rounded-lg p-6 text-center cursor-pointer bg-[#F5F7FC] transition-colors">
               <input type="file" onChange={(e) => setAssetFile(e.target.files?.[0] || null)} className="sr-only" />
               <Upload className="mx-auto text-[#00AEEF] mb-2 w-6 h-6" />
@@ -291,7 +372,7 @@ const CreateCampaign = () => {
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3">
             <Link to="/company/dashboard" className="btn-secondary">Cancel</Link>
             <button type="submit" disabled={loading} className="btn-primary px-6 py-3">
-              {loading ? <><Loader2 size={16} className="animate-spin" /> Posting…</> : 'Post project for free'}
+              {loading ? <><Loader2 size={16} className="animate-spin" /> Posting…</> : byPackage ? 'Send order' : 'Post project for free'}
             </button>
           </div>
         </form>

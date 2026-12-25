@@ -1,12 +1,12 @@
 import {
   Activity, Award, BookOpen, Briefcase, CreditCard, FileText, GraduationCap, HeartHandshake, Megaphone, MessageSquare,
-  Sparkles, Users,
+  Package, Settings, Sparkles, Users,
 } from 'lucide-react';
 
 // The admin hub's sections, grouped by job in its sidebar. Each has its own address, /admin/<slug>, so a
 // refresh or the back button keeps your place and a link can be sent to another admin (/admin/outreach is
 // bookmarked on the co-founders' phones). `tab` is the part of AdminDashboard that shows it.
-export const ADMIN_GROUPS = ['People', 'Projects', 'Money', 'Growth and impact'];
+export const ADMIN_GROUPS = ['People', 'Projects', 'Money', 'Growth and impact', 'Setup'];
 
 export const ADMIN_SECTIONS = [
   {
@@ -58,6 +58,14 @@ export const ADMIN_SECTIONS = [
   {
     slug: 'learning', tab: 'learning', label: 'Learning', icon: BookOpen, group: 'Growth and impact',
     description: 'Workshop modules and exercises for students.',
+  },
+  {
+    slug: 'packages', tab: 'packages', label: 'Packages and prices', icon: Package, group: 'Setup',
+    description: 'What UniPact sells, and what the client pays and the talent gets for each.',
+  },
+  {
+    slug: 'settings', tab: 'settings', label: 'Settings', icon: Settings, group: 'Setup',
+    description: 'UniPact’s percentage, quotation defaults and the lists used on the forms.',
   },
 ];
 

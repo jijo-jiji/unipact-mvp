@@ -11,7 +11,7 @@ import StatusBadge from '../components/StatusBadge';
 import { formatDate, formatMoney, getErrorMessage, transactionTypeLabel } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { downloadInvoice, downloadReceipt } from '../utils/invoices';
-import { CARD_CHECKOUT_ENABLED, SERVICE_FEE_PERCENT } from '../utils/constants';
+import { CARD_CHECKOUT_ENABLED } from '../utils/constants';
 
 const PRO_PRICE = 499;
 
@@ -87,8 +87,8 @@ const Treasury = () => {
             </div>
             <ol className="text-sm text-[#5B6478] max-w-lg space-y-2 list-decimal pl-5">
               <li>Posting projects is free, with no subscription.</li>
-              <li>When you confirm your student team, you pay the project budget into UniPact escrow.</li>
-              <li>UniPact keeps {SERVICE_FEE_PERCENT}% for matching and managing the project, and releases the rest to the team as you approve each milestone.</li>
+              <li>When you confirm your student team, you pay the project price into UniPact escrow. It is one clear price, with UniPact&apos;s service included.</li>
+              <li>The money is released as you approve each milestone.</li>
             </ol>
             {!CARD_CHECKOUT_ENABLED && <p className="text-sm text-[#5B6478] mt-4">Pay project fees online with FPX (personal or corporate online banking), or by bank transfer against an invoice from UniPact.</p>}
           </section>

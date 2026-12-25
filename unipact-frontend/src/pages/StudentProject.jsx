@@ -246,7 +246,6 @@ const StudentProject = () => {
             <span>Client: <strong className="text-[#0A1748]">{campaign.company_name}</strong></span>
             <span>
               {campaign.is_volunteer ? <strong className="text-[#0B1E63]">Volunteer project (unpaid)</strong> : <>Team pay: <strong className="text-[#0B1E63]">{formatMoney(campaign.student_pool ?? campaign.budget)}</strong></>}
-              {campaign.student_pool && <span className="text-xs"> (after {campaign.service_fee_percent}% UniPact fee)</span>}
             </span>
             <span className="inline-flex items-center gap-1"><CalendarDays size={14} /> Due {formatDate(campaign.deadline, 'flexible')}</span>
           </p>
@@ -491,8 +490,7 @@ const StudentProject = () => {
                   <Wallet size={18} className="text-[#00AEEF]" /> How this project pays
                 </h2>
                 <p className="text-sm text-[#5B6478] mb-4">
-                  The team earns {formatMoney(campaign.student_pool ?? campaign.budget)} in total
-                  {campaign.student_pool && `, which is the client's fee after UniPact's ${campaign.service_fee_percent}% service fee`}.
+                  The team earns {formatMoney(campaign.student_pool ?? campaign.budget)} in total.
                   Each milestone&apos;s amount is released when the client approves it, and UniPact pays it out within 7 working days.
                 </p>
                 {milestones.length === 0 ? (

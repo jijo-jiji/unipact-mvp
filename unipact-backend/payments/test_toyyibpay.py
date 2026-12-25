@@ -170,7 +170,7 @@ class ToyyibPayProjectFeeTests(APITestCase):
         verify = self.client.post(reverse('toyyibpay_verify'), {'billcode': 'BILL1'}, format='json')
         self.assertEqual((verify.data['status'], verify.data['needs_confirmation']), ('SUCCESS', False))
         escrow = self.client.get(detail_url).data['escrow']
-        self.assertEqual((escrow['client_paid'], escrow['outstanding'], escrow['collected']), (Decimal('400.00'), Decimal('600.00'), Decimal('360.00')))
+        self.assertEqual((escrow['client_paid'], escrow['outstanding'], escrow['collected']), (Decimal('400.00'), Decimal('600.00'), Decimal('400.00')))
         self.assertIn('RM 600.00 of the project fee is still outstanding', mail.outbox[-1].body)
 
         # No amount given: the rest of what's owed

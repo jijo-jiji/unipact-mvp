@@ -14,6 +14,9 @@ import { agreementRequiredBy } from '../utils/agreements';
 import { downloadInvoice } from '../utils/invoices';
 import ImpactStatementCard from '../components/ImpactStatementCard';
 import QuotationCard from '../components/QuotationCard';
+import PackageSummary from '../components/PackageSummary';
+import { projectPrice } from '../utils/catalog';
+import RepeatProjectButton from '../components/RepeatProjectButton';
 import ProjectProgress from '../components/ProjectProgress';
 import ProjectOverview from '../components/ProjectOverview';
 import ProjectPayments from '../components/ProjectPayments';
@@ -139,8 +142,8 @@ const ManageCampaign = () => {
       message: isManualBilling
         ? 'Confirming locks in the team and starts the project. UniPact will invoice you separately for this project.'
         : CARD_CHECKOUT_ENABLED
-          ? `Confirming locks in the team and starts the project. This charges the full project fee of ${formatMoney(campaign.budget)}, held in escrow. UniPact keeps its ${campaign.service_fee_percent}% service fee and releases the rest to the team as each milestone is approved.`
-          : `The project starts once the full project fee of ${formatMoney(campaign.budget)} is paid into escrow, by FPX online banking or by bank transfer. UniPact keeps its ${campaign.service_fee_percent}% service fee and releases the rest to the team as each milestone is approved.`,
+          ? `Confirming locks in the team and starts the project. This charges the full project fee of ${formatMoney(campaign.budget)}, held in escrow and released as you approve each milestone. UniPact's service is included.`
+          : `The project starts once the full project fee of ${formatMoney(campaign.budget)} is paid into escrow, by FPX online banking or by bank transfer. It is released as you approve each milestone. UniPact's service is included.`,
       confirmText: isManualBilling || !CARD_CHECKOUT_ENABLED ? 'Confirm match' : 'Continue to payment',
       onConfirm: finalizeMatch,
     });
@@ -168,7 +171,7 @@ const ManageCampaign = () => {
     } catch (error) {
       const data = error.response?.data;
       if (error.response?.status === 402 && data?.code === 'escrow_insufficient' && balancePayable) {
-        showToast(`This milestone releases ${formatMoney(data.required)} to the team, but only ${formatMoney(data.available)} is in escrow. Pay towards the balance to approve it.`, 'info');
+        showToast(`This milestone costs ${formatMoney(data.required)}, but only ${formatMoney(data.available)} of your payment is in escrow. Pay towards the balance to approve it.`, 'info');
         openBalancePayment();
       } else {
         showToast(getErrorMessage(error, 'Could not update this milestone.'), 'error');
@@ -335,17 +338,19 @@ const ManageCampaign = () => {
               </div>
               <h1 className="font-heading font-extrabold text-2xl sm:text-3xl tracking-tight">{campaign.title}</h1>
               <p className="text-sm text-[#5B6478] mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                <span>{campaign.is_volunteer ? <strong className="text-[#0B1E63]">Volunteer project (unpaid)</strong> : <>Budget <strong className="text-[#0B1E63]">{formatMoney(campaign.budget)}</strong></>}</span>
+                <span>{campaign.is_volunteer ? <strong className="text-[#0B1E63]">Volunteer project (unpaid)</strong> : <>Price <strong className="text-[#0B1E63]">{projectPrice(campaign)}</strong></>}</span>
                 <span className="inline-flex items-center gap-1"><CalendarDays size={14} /> Due {formatDate(campaign.deadline, 'flexible')}</span>
                 <span>Posted {formatDate(campaign.created_at)}</span>
               </p>
             </div>
+            <RepeatProjectButton campaign={campaign} onRepeated={(next) => navigate(`/manage-campaign/${next.id}`)} />
           </div>
           <div className="pt-5 border-t border-[rgba(10,23,72,0.08)]">
             <ProjectProgress campaign={campaign} />
           </div>
         </section>
 
+        <PackageSummary campaign={campaign} />
         <QuotationCard campaign={campaign} onChanged={fetchCampaign} onAgreementRequired={(agreement) => setAgreementGate({ agreement, retry: fetchCampaign })} />
 
         {/* Next step callout */}
@@ -354,7 +359,9 @@ const ManageCampaign = () => {
             <Sparkles size={18} className="text-[#00AEEF] shrink-0 mt-0.5" />
             <span><strong>What happens next:</strong> {(campaign.quotations || []).some((q) => q.status === 'ACCEPTED') || campaign.is_volunteer
               ? 'a UniPact admin reviews verified students and proposes the best match. You\'ll see the team here to confirm.'
-              : 'UniPact will meet you to agree the scope, then send you a quotation here. Once you accept it, we propose your student team.'}</span>
+              : campaign.package_lines?.length > 0
+                ? 'UniPact checks your order and sends you the quotation here. Once you accept it, we propose your student team.'
+                : 'UniPact will meet you to agree the scope, then send you a quotation here. Once you accept it, we propose your student team.'}</span>
           </div>
         )}
         {campaign.status === 'MATCHED' && campaign.awaiting_student_acceptance && (
@@ -667,7 +674,7 @@ const ManageCampaign = () => {
                             {m.review_due_at && <>Please review by <strong className="text-[#0A1748]">{formatDate(m.review_due_at)}</strong>. After that it is treated as accepted and its payment is released to the team. </>}
                             {m.revisions_used < m.max_revisions
                               ? `Revision rounds used: ${m.revisions_used} of ${m.max_revisions}.`
-                              : `Both included revision rounds have been used. Further changes are a new Job Order; contact UniPact if the work still doesn't match the brief.`}
+                              : `The included revision rounds have been used. Further changes are a new Job Order; contact UniPact if the work still doesn't match the brief.`}
                           </p>
                         </>
                       )}

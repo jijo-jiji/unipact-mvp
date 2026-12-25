@@ -4,7 +4,6 @@ import { ArrowRight, Briefcase, Check, GraduationCap, LayoutDashboard, Plus, Shi
 import ScreenFrame from './ScreenFrame';
 import AudienceSwitch from './AudienceSwitch';
 import { CLIENT_PROTECTIONS, ESCROW_STEPS, FAQ, STUDENT_PAY, WORKSPACE } from './content';
-import { SERVICE_FEE_PERCENT } from '../../utils/constants';
 import { MARKETING_SITE } from '../../utils/contacts';
 
 const SectionHead = ({ title, children }) => (
@@ -38,8 +37,7 @@ export const PaymentsSection = () => (
   <section id="payments" className="scroll-mt-[128px] py-16 sm:py-24">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
       <SectionHead title="Money waits until the work is approved">
-        Every project is priced up front. Posting is free, and UniPact&apos;s {SERVICE_FEE_PERCENT}% fee comes out of
-        the price, never on top.
+        One clear price, agreed before work starts. Posting is free, and UniPact&apos;s service is included.
       </SectionHead>
 
       {/* A timeline on phones (numbers joined by a line), three panels side by side from tablet width */}

@@ -1,5 +1,3 @@
-import { SERVICE_FEE_PERCENT } from '../../utils/constants';
-
 // Words and pictures for the front page. The screenshots in public/home are real screens from a
 // local demo project (made-up client and students), captured at 820px wide so their text stays
 // readable at the size the page shows them.
@@ -132,7 +130,7 @@ export const CLIENT_PROTECTIONS = [
 ];
 
 export const STUDENT_PAY = [
-  { title: 'Your pay is set up front', text: `The project fee minus UniPact’s ${SERVICE_FEE_PERCENT}%, shown before you accept.` },
+  { title: 'Your pay is set up front', text: 'You see exactly what the project pays before you accept.' },
   { title: 'Released milestone by milestone', text: 'Each share is released when the client approves that milestone.' },
   { title: 'In your bank within 7 working days', text: 'By bank transfer after each approval.' },
   { title: 'Teammates paid directly', text: 'Everyone receives their agreed share in their own account.' },
@@ -146,7 +144,7 @@ export const FAQ = {
     },
     {
       q: 'What does it cost?',
-      a: `Posting is free. You set the budget, and UniPact’s ${SERVICE_FEE_PERCENT}% service fee comes out of it, never on top. You pay the fee when you confirm your team, and UniPact holds it in escrow until you approve each milestone.`,
+      a: 'Posting is free. Choose a package with a set price, or tell us your budget and we’ll send you a quotation. It is one clear price, with UniPact’s service included. You pay when you confirm your team, and UniPact holds it in escrow until you approve each milestone.',
     },
     {
       q: 'What if I’m not happy with a milestone?',
@@ -172,7 +170,7 @@ export const FAQ = {
     },
     {
       q: 'Does it cost anything to join?',
-      a: `No. A student account is free. UniPact’s ${SERVICE_FEE_PERCENT}% fee is taken from the client’s price before the team’s pay is set, and you see your pay before you accept.`,
+      a: 'No. A student account is free, nothing is taken out of the pay you are shown, and you see it before you accept.',
     },
     {
       q: 'How do I get projects?',

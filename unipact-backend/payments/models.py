@@ -196,6 +196,13 @@ class Quotation(models.Model):
     included = models.TextField(blank=True)
     excluded = models.TextField(blank=True)
     scope_notes = models.TextField(blank=True)
+    client_needs = models.TextField(blank=True)  # what UniPact needs from the client to start, one per line
+    delivery = models.TextField(blank=True)
+
+    # For admins only: the talent rate for each line, in the same order, and what they are paid in all.
+    # Empty on quotations from before talent rates, which leave the project's own fee rule alone
+    talent_rates = models.JSONField(default=list, blank=True)
+    talent_pay = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     prepared_by = models.CharField(max_length=150, blank=True)
     valid_until = models.DateField()
 

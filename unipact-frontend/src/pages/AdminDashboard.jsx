@@ -20,6 +20,10 @@ import AdminImpactPanel from '../components/AdminImpactPanel';
 import AdminLearningPanel from '../components/AdminLearningPanel';
 import AdminOutreachPanel from '../components/AdminOutreachPanel';
 import AdminDocumentsPanel from '../components/AdminDocumentsPanel';
+import AdminPackagesPanel from '../components/AdminPackagesPanel';
+import AdminSettingsPanel from '../components/AdminSettingsPanel';
+import PackageSummary from '../components/PackageSummary';
+import RepeatProjectButton from '../components/RepeatProjectButton';
 import AdminUsersPanel from '../components/AdminUsersPanel';
 import AdminNewMenu from '../components/AdminNewMenu';
 import AdminSearch, { AdminSearchButton } from '../components/AdminSearch';
@@ -111,6 +115,7 @@ const AdminDashboard = () => {
   const [selectedCampaignId, setSelectedCampaignId] = useState(null);
   const [students, setStudents] = useState([]);
   const [studentSearch, setStudentSearch] = useState('');
+  const [showAllTalent, setShowAllTalent] = useState(false); // include talent from the other type of work
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [matchNotes, setMatchNotes] = useState('');
   // Students are matched once the client accepts a quotation; an admin may override for a special case
@@ -123,7 +128,7 @@ const AdminDashboard = () => {
   const [matchSubmitting, setMatchSubmitting] = useState(false);
   const [milestoneRows, setMilestoneRows] = useState([{ title: 'Delivery', percentage: 100 }]);
   const [savingMilestonePlan, setSavingMilestonePlan] = useState(false);
-  const [billing, setBilling] = useState({ payment_structure: 'UPFRONT', platform_fee_percent: '' });
+  const [billing, setBilling] = useState({ payment_structure: 'UPFRONT', talent_pay: '' });
   const [savingBilling, setSavingBilling] = useState(false);
   const [selectedEscrow, setSelectedEscrow] = useState(null);
   const [clientPayment, setClientPayment] = useState({ amount: '', reference: '', paid_on: '', receipt: null });
@@ -314,6 +319,7 @@ const AdminDashboard = () => {
 
   const handleSelectCampaign = (camp) => {
     setSelectedCampaignId(camp.id);
+    setShowAllTalent(false);
     setSelectedStudentIds(camp.assigned_students || []);
     setMatchNotes(camp.match_notes || '');
     setMilestoneRows(
@@ -321,7 +327,7 @@ const AdminDashboard = () => {
         ? camp.milestones.map((m) => ({ title: m.title, percentage: Number(m.percentage) }))
         : [{ title: 'Delivery', percentage: 100 }]
     );
-    setBilling({ payment_structure: camp.payment_structure || 'UPFRONT', platform_fee_percent: camp.platform_fee_percent ?? '' });
+    setBilling({ payment_structure: camp.payment_structure || 'UPFRONT', talent_pay: camp.student_pool ?? '' });
     setClientPayment({ amount: '', reference: '', paid_on: '', receipt: null });
     setSelectedEscrow(null);
     loadEscrow(camp.id);
@@ -344,10 +350,11 @@ const AdminDashboard = () => {
   const saveBilling = async () => {
     setSavingBilling(true);
     try {
-      const fee = String(billing.platform_fee_percent).trim();
+      const pay = String(billing.talent_pay).trim();
+      const payChanged = pay !== '' && Number(pay) !== Number(selectedCampaign.student_pool);
       const res = await api.patch(`/campaigns/${selectedCampaign.id}/`, {
         payment_structure: billing.payment_structure,
-        platform_fee_percent: fee === '' ? null : fee,
+        ...(payChanged ? { talent_pay: pay } : {}),
       });
       showToast('Billing settings saved.', 'success');
       setCampaigns((prev) => prev.map((c) => (c.id === selectedCampaign.id ? { ...c, ...res.data } : c)));
@@ -427,14 +434,27 @@ const AdminDashboard = () => {
   const toggleStudent = (studentId) =>
     setSelectedStudentIds((prev) => (prev.includes(studentId) ? prev.filter((i) => i !== studentId) : [...prev, studentId]));
 
-  const visibleStudents = useMemo(() => {
-    const fit = DOMAIN_FIT[selectedCampaign?.type] || [];
+  // Talent for this type of work only (a marketing project lists marketing talent and those who do both),
+  // the ones with the project's skills first. Students already picked always stay in view.
+  const { visibleStudents, hiddenStudents } = useMemo(() => {
+    const fit = DOMAIN_FIT[selectedCampaign?.type];
+    const needed = (selectedCampaign?.required_skills || []).map((skill) => skill.trim().toLowerCase());
+    const picked = selectedCampaign?.assigned_students || [];
     const q = studentSearch.trim().toLowerCase();
-    return students
+    const matching = students
       .filter((s) => !q || [s.full_name, s.email, s.university, ...(s.skills || [])].join(' ').toLowerCase().includes(q))
-      .map((s) => ({ ...s, isFit: fit.includes(s.domain_focus) }))
-      .sort((a, b) => Number(b.verification_status === 'VERIFIED') - Number(a.verification_status === 'VERIFIED') || Number(b.isFit) - Number(a.isFit));
-  }, [students, studentSearch, selectedCampaign?.type]);
+      .map((s) => ({
+        ...s,
+        isFit: !fit || fit.includes(s.domain_focus),
+        matchedSkills: (s.skills || []).filter((skill) => needed.includes(skill.trim().toLowerCase())),
+      }));
+    const visible = matching.filter((s) => showAllTalent || s.isFit || picked.includes(s.id) || selectedStudentIds.includes(s.id));
+    return {
+      hiddenStudents: matching.length - visible.length,
+      visibleStudents: visible.sort((a, b) => Number(b.verification_status === 'VERIFIED') - Number(a.verification_status === 'VERIFIED')
+        || Number(b.isFit) - Number(a.isFit) || b.matchedSkills.length - a.matchedSkills.length),
+    };
+  }, [students, studentSearch, showAllTalent, selectedStudentIds, selectedCampaign?.type, selectedCampaign?.required_skills, selectedCampaign?.assigned_students]);
 
   const handleAssignMatch = async () => {
     if (planUnsaved && !planReady) {
@@ -787,7 +807,11 @@ const AdminDashboard = () => {
                         </div>
                         <StatusBadge status={selectedCampaign.status} />
                       </div>
-                      <p className="text-sm mt-3 line-clamp-4">{selectedCampaign.description}</p>
+                      <p className="text-sm mt-3 line-clamp-4 whitespace-pre-line">{selectedCampaign.description}</p>
+                      <div className="mt-3 space-y-3">
+                        <PackageSummary campaign={selectedCampaign} compact />
+                        <RepeatProjectButton campaign={selectedCampaign} onRepeated={(next) => { setCampaignFilter('OPEN'); fetchMatchmakingData(); handleSelectCampaign(next); }} />
+                      </div>
                       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 bg-[#F5F7FC] p-3 rounded-lg text-sm">
                         <div><dt className="text-xs text-[#5B6478]">Category</dt><dd className="font-medium">{campaignTypeLabel(selectedCampaign.type)}{selectedCampaign.software_sub_type ? ` · ${selectedCampaign.software_sub_type}` : ''}</dd></div>
                         <div><dt className="text-xs text-[#5B6478]">Skills / platforms</dt><dd className="font-medium">{(selectedCampaign.required_skills?.length ? selectedCampaign.required_skills : selectedCampaign.target_platforms || []).join(', ') || 'Any'}</dd></div>
@@ -799,13 +823,21 @@ const AdminDashboard = () => {
 
                     <div>
                       <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
-                        <h3 className="font-semibold flex items-center gap-2"><Users size={15} className="text-[#00AEEF]" /> Student talent ({students.length})</h3>
+                        <h3 className="font-semibold flex items-center gap-2"><Users size={15} className="text-[#00AEEF]" /> {DOMAIN_FIT[selectedCampaign.type] && !showAllTalent ? `${campaignTypeLabel(selectedCampaign.type)} talent` : 'All talent'} ({visibleStudents.length})</h3>
                         <span className="text-sm text-[#00729F] font-medium">{selectedStudentIds.length} selected</span>
                       </div>
                       <div className="relative mb-3">
                         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6478]" />
                         <input type="search" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="Search by name, university or skill" className="input pl-9" aria-label="Search students" />
                       </div>
+                      {DOMAIN_FIT[selectedCampaign.type] && (hiddenStudents > 0 || showAllTalent) && (
+                        <p className="text-sm text-[#5B6478] mb-3">
+                          {showAllTalent ? 'Showing talent from every type of work. ' : `${hiddenStudents} from another type of work ${hiddenStudents === 1 ? 'is' : 'are'} hidden. `}
+                          <button type="button" onClick={() => setShowAllTalent((v) => !v)} className="font-semibold text-[#00729F] underline">
+                            {showAllTalent ? `Show only ${campaignTypeLabel(selectedCampaign.type).toLowerCase()} talent` : 'Show all talent'}
+                          </button>
+                        </p>
+                      )}
                       <div className="max-h-[300px] overflow-y-auto space-y-2 pr-1">
                         {visibleStudents.map((stud) => {
                           const isChecked = selectedStudentIds.includes(stud.id);
@@ -828,7 +860,7 @@ const AdminDashboard = () => {
                               <span className="flex flex-col items-end gap-1 shrink-0">
                                 {OFFER_BADGES[selectedOffers[stud.id]?.status] && <StatusBadge status={OFFER_BADGES[selectedOffers[stud.id].status].status} label={OFFER_BADGES[selectedOffers[stud.id].status].label} />}
                                 {isVerified ? <StatusBadge status="VERIFIED" /> : <StatusBadge status="PENDING_VERIFICATION" label="Not verified" />}
-                                {stud.isFit && isVerified && <span className="text-[10px] font-semibold text-[#00729F] inline-flex items-center gap-0.5"><Check size={11} /> Good fit</span>}
+                                {stud.matchedSkills.length > 0 && isVerified && <span className="text-xs font-semibold text-[#00729F] inline-flex items-center gap-0.5"><Check size={11} /> {stud.matchedSkills.join(', ')}</span>}
                               </span>
                             </label>
                           );
@@ -862,17 +894,17 @@ const AdminDashboard = () => {
                           </select>
                         </div>
                         <div>
-                          <label className="field-label" htmlFor="billing-fee">UniPact fee (%)</label>
+                          <label className="field-label" htmlFor="billing-fee">Talent pay (RM)</label>
                           <input
                             id="billing-fee"
-                            type="number" min="0" max="100" step="0.01"
-                            value={billing.platform_fee_percent}
-                            onChange={(e) => setBilling((b) => ({ ...b, platform_fee_percent: e.target.value }))}
-                            placeholder="Site default"
+                            type="number" min="0" max={selectedCampaign.budget} step="0.01"
+                            value={billing.talent_pay}
+                            onChange={(e) => setBilling((b) => ({ ...b, talent_pay: e.target.value }))}
                             disabled={selectedCampaign.is_match_finalized}
                             className="input"
                           />
                           {selectedCampaign.is_match_finalized && <p className="field-hint">Locked once the match is finalized.</p>}
+                          {!selectedCampaign.is_volunteer && <p className="field-hint">Client pays {formatMoney(selectedCampaign.budget)}, so UniPact keeps {formatMoney(Number(selectedCampaign.budget) - Number(billing.talent_pay || 0))}. Only admins see this.</p>}
                         </div>
                       </div>
                       <button type="button" onClick={saveBilling} disabled={savingBilling} className="btn-secondary btn-sm">
@@ -995,10 +1027,10 @@ const AdminDashboard = () => {
                     <div className="pt-4 border-t border-[rgba(10,23,72,0.08)]">
                       <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
                         <h3 className="font-semibold flex items-center gap-2"><Flag size={15} className="text-[#00AEEF]" /> Milestone plan</h3>
-                        <span className={`text-sm font-medium ${milestonePercentTotal === 100 ? 'text-emerald-700' : 'text-amber-700'}`}>{milestonePercentTotal}% of student pool</span>
+                        <span className={`text-sm font-medium ${milestonePercentTotal === 100 ? 'text-emerald-700' : 'text-amber-700'}`}>{milestonePercentTotal}% of the talent’s pay</span>
                       </div>
                       <p className="text-xs text-[#5B6478] mb-3">
-                        Percentages are of the student pool - the {formatMoney(selectedCampaign.budget)} project fee minus UniPact&apos;s cut.
+                        Percentages are of the talent&apos;s pay, {formatMoney(selectedCampaign.student_pool)}.
                         They must add up to 100, and the plan can&apos;t change once the match is finalized.
                       </p>
                       <div className="space-y-2">
@@ -1106,6 +1138,8 @@ const AdminDashboard = () => {
           {activeTab === 'impact' && <AdminImpactPanel />}
           {activeTab === 'learning' && <AdminLearningPanel />}
           {activeTab === 'documents' && <AdminDocumentsPanel />}
+          {activeTab === 'packages' && <AdminPackagesPanel />}
+          {activeTab === 'settings' && <AdminSettingsPanel />}
           {activeTab === 'outreach' && <AdminOutreachPanel onSummary={setOutreachSummary} />}
 
           {/* PAYOUTS MANAGEMENT */}

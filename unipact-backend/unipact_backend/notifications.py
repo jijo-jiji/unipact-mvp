@@ -252,7 +252,7 @@ def match_offered(campaign, students):
          'The client is only asked to confirm once the team has accepted.'],
         details=[
             ('Project', campaign.title), ('Client', campaign.company.company_name),
-            ('Budget', f'RM {campaign.budget}'),
+            ('Team pay', f'RM {campaign.student_pool()}'),
             ('Deadline', campaign.deadline.strftime('%d %b %Y') if campaign.deadline else 'Flexible'),
             ('Why you were picked', campaign.match_notes),
         ],
@@ -396,7 +396,7 @@ def milestone_approved(campaign, milestone, payouts, auto=False):
             [f'"{milestone.title}" was delivered {settings.ACCEPTANCE_WORKING_DAYS} working days ago and was neither approved nor sent back for revision, '
              'so under the Client Service Agreement it is treated as accepted and its payment has been released to the team.',
              'If something is wrong with the work, reply to this email and we will help.'],
-            details=[('Project', campaign.title), ('Milestone', milestone.title), ('Amount released', f'RM {milestone.amount}')],
+            details=[('Project', campaign.title), ('Milestone', milestone.title)],
             action_label='Open project', action_path=f'/manage-campaign/{campaign.id}',
         )
 

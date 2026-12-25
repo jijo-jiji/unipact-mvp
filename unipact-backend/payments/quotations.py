@@ -17,7 +17,6 @@ from .models import Quotation
 from .numbering import QUOTATIONS_AND_INVOICES, next_number
 
 CENT = Decimal('0.01')
-DEFAULT_VALID_DAYS = 30
 
 
 def _decimal(value, field, minimum=Decimal('0')):
@@ -54,6 +53,23 @@ def clean_discount(value, subtotal):
     if discount >= subtotal:
         raise ValidationError({'discount': ['The discount must be less than the total.']})
     return discount
+
+
+def clean_talent_rates(items, quotation):
+    """(each line's talent rate, what the talent are paid in all). A line without a rate gets the one its
+    price works back to at UniPact's percentage. A discount comes out of UniPact's share, not the talent's."""
+    from catalog import pricing, site_settings
+
+    markup, rates, pay = site_settings.markup_percent(), [], Decimal('0')
+    for sent, line in zip(items, quotation.line_items):
+        given = str((sent or {}).get('talent_rate') or '').strip()
+        rate = _decimal(given, 'line_items') if given else pricing.talent_rate(Decimal(line['unit_price']), markup)
+        rates.append(str(rate))
+        pay += (Decimal(line['quantity']) * rate).quantize(CENT)
+    if pay > quotation.total:
+        raise ValidationError({'line_items': [
+            f'The talent would be paid RM {pay:,.2f}, more than the RM {quotation.total:,.2f} the client pays. Raise the price or lower the discount.']})
+    return rates, pay
 
 
 def clean_milestones(terms, milestones):
@@ -116,7 +132,12 @@ def accept(quotation, user, accepted_name, po_number='', po_document=None):
         campaign.budget = quotation.total
         campaign.payment_structure = (Campaign.PaymentStructure.MILESTONE if quotation.payment_terms == Quotation.Terms.MILESTONES
                                       else Campaign.PaymentStructure.UPFRONT)
-        campaign.save(update_fields=['budget', 'payment_structure'])
+        if quotation.talent_pay is not None:
+            campaign.talent_pay, campaign.platform_fee_percent = quotation.talent_pay, None
+        campaign.save(update_fields=['budget', 'payment_structure', 'talent_pay', 'platform_fee_percent'])
+        # The rounds of revisions the packages include; 2 for anything else (Client Service Agreement 4.1)
+        rounds = [line['revisions'] for line in campaign.package_lines if line.get('revisions') is not None and not line.get('is_addon')]
+        max_revisions = max(rounds) if rounds else 2
 
         # The quotation's milestones become the plan; a one-payment quotation keeps a plan an admin set
         # up, or gets a single "Delivery" milestone
@@ -126,7 +147,8 @@ def accept(quotation, user, accepted_name, po_number='', po_document=None):
             percentages = [Decimal(m['percentage']) for m in plan]
             campaign.milestones.all().delete()
             for i, (m, pct, amount) in enumerate(zip(plan, percentages, split_by_percent(campaign.student_pool(), percentages)), start=1):
-                Milestone.objects.create(campaign=campaign, step_number=i, title=m['title'], percentage=pct, amount=amount)
+                Milestone.objects.create(campaign=campaign, step_number=i, title=m['title'], percentage=pct, amount=amount,
+                                         max_revisions=max_revisions)
         else:
             from campaigns.utils import recompute_milestone_amounts
             recompute_milestone_amounts(campaign)
@@ -152,14 +174,16 @@ def request_changes(quotation, user, message):
 
 
 def default_valid_until():
-    return timezone.localdate() + timedelta(days=DEFAULT_VALID_DAYS)
+    from catalog import site_settings
+
+    return timezone.localdate() + timedelta(days=site_settings.get('quotation_valid_days'))
 
 
 # Printed on every quotation, from UniPact's quotation template
 TERMS = [
     'This quotation is valid until the date above. Prices are in Malaysian Ringgit (RM).',
     'Work on each milestone starts once its payment is received (FPX, DuitNow QR, card or bank transfer).',
-    'Each deliverable includes 2 rounds of minor revisions. Changes in scope are quoted separately through a Change Request.',
+    'Each deliverable includes 2 rounds of minor revisions unless stated otherwise above. Changes in scope are quoted separately through a Change Request.',
     'The client accepts or requests a revision within 5 working days of delivery; no reply in that time counts as acceptance.',
     'Rights in the deliverables pass to the client once each milestone is paid in full. Software includes 30 days of free bug '
     'fixes after acceptance.',
@@ -209,6 +233,11 @@ def render_quotation_pdf(quotation):
             story += [pdf.p('Not included:', pdf.NAME), *pdf.bullets(excluded)]
         if quotation.scope_notes:
             story += [pdf.Spacer(1, 2), pdf.p(quotation.scope_notes)]
+    needs = pdf.lines_of(quotation.client_needs)
+    if needs:
+        story += [*pdf.section('WHAT WE NEED FROM YOU TO START'), *pdf.bullets(needs)]
+    if quotation.delivery:
+        story += [*pdf.section('DELIVERY'), pdf.p(quotation.delivery)]
     story += [
         *pdf.section('TERMS'), *pdf.bullets(TERMS),
         *pdf.section('ACCEPTANCE', needs=190), pdf.p('We accept this quotation and the terms above. Please proceed.'),

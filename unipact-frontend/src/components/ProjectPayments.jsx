@@ -35,7 +35,6 @@ const ProjectPayments = ({ campaign, invoice, isClubFlow, balancePayable, onPayN
   }
 
   const budget = Number(campaign.budget);
-  const teamShare = Number(campaign.student_pool);
   const outstanding = Number(escrow.outstanding);
   const payments = escrow.payments || [];
   const notStarted = campaign.status === 'OPEN' || (campaign.status === 'MATCHED' && payments.length === 0);
@@ -47,11 +46,9 @@ const ProjectPayments = ({ campaign, invoice, isClubFlow, balancePayable, onPayN
           <h2 className="font-heading text-lg font-bold flex items-center gap-2 mb-1">
             <Wallet size={18} className="text-[#00AEEF]" /> What you pay
           </h2>
-          <p className="text-sm text-[#5B6478] mb-3">One project fee covers everything. UniPact keeps a service fee and the rest goes to your student team.</p>
+          <p className="text-sm text-[#5B6478] mb-3">One clear price. UniPact&apos;s service is included.</p>
           <dl>
-            <Line label={`UniPact service fee (${campaign.service_fee_percent}%)`} hint="Matching, project management and payment handling" value={formatMoney(budget - teamShare)} />
-            <Line label="Your student team's share" hint="Released to them as you approve each milestone" value={formatMoney(teamShare)} />
-            <Line label="Project fee" value={formatMoney(budget)} strong />
+            <Line label="Project price" hint="Your student team, matching, project management and payment handling" value={formatMoney(budget)} strong />
           </dl>
         </section>
 
@@ -67,8 +64,8 @@ const ProjectPayments = ({ campaign, invoice, isClubFlow, balancePayable, onPayN
           <dl>
             <Line label="Paid so far" value={formatMoney(escrow.client_paid)} />
             <Line label="Still to pay" value={formatMoney(outstanding)} />
-            <Line label="Released to your team" hint="For milestones you have approved" value={formatMoney(escrow.released)} />
-            <Line label="Held for your team" hint="Paid in, waiting for milestones to be approved" value={formatMoney(escrow.available)} strong />
+            <Line label="Released" hint="For milestones you have approved" value={formatMoney(escrow.released)} />
+            <Line label="Held in escrow" hint="Paid in, waiting for milestones to be approved" value={formatMoney(escrow.available)} strong />
           </dl>
           {balancePayable && (
             <button type="button" onClick={onPayNow} className="btn-primary mt-4">
@@ -80,14 +77,14 @@ const ProjectPayments = ({ campaign, invoice, isClubFlow, balancePayable, onPayN
         {milestones.length > 0 && (
           <section className="card p-6 sm:p-8">
             <h2 className="font-heading text-lg font-bold mb-1">Release schedule</h2>
-            <p className="text-sm text-[#5B6478] mb-4">How the team&apos;s {formatMoney(teamShare)} share is released, milestone by milestone.</p>
+            <p className="text-sm text-[#5B6478] mb-4">How your payment is released, milestone by milestone.</p>
             <ul className="divide-y divide-[rgba(10,23,72,0.08)] text-sm">
               {milestones.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0">
                     <span className="font-medium break-words">{m.step_number}. {m.title}</span>
                     <span className="block text-xs text-[#5B6478]">
-                      {Number(m.percentage)}% of the team&apos;s share
+                      {Number(m.percentage)}% of the project
                       {m.status === 'APPROVED' && m.approved_at && ` · released ${formatDate(m.approved_at)}`}
                     </span>
                   </span>

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle, FolderPlus, Loader2, Search } from 'lucide-react';
 import api from '../api/client';
 import Modal from './Modal';
+import PackagePicker from './PackagePicker';
+import { hasMainPackage, isOnRequest, packagePayload } from '../utils/catalog';
 import { campaignTypeLabel, getErrorMessage } from '../utils/format';
 
 const TYPES = ['DIGITAL_MARKETING', 'SOFTWARE_DEVELOPMENT', 'BRAND_AMBASSADOR', 'TALENT_BOUNTY'];
@@ -23,9 +25,24 @@ const AdminPostProjectModal = ({ initialClient = null, onClose, onPosted }) => {
   const [matches, setMatches] = useState([]);
   const [searching, setSearching] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const [packages, setPackages] = useState([]);
+  const [mode, setMode] = useState('package'); // 'package', or 'custom' for anything else
+  const [order, setOrder] = useState({ selected: {}, answers: {} });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.get('/catalog/packages/')
+      .then((res) => {
+        const onSale = res.data.filter((p) => p.is_active);
+        setPackages(onSale);
+        if (!onSale.some((p) => !p.is_addon)) setMode('custom');
+      })
+      .catch(() => setMode('custom'));
+  }, []);
+  const byPackage = mode === 'package';
+  const needsBudget = !byPackage || isOnRequest(packages, order.selected);
 
   useEffect(() => {
     if (client) return undefined;
@@ -58,9 +75,10 @@ const AdminPostProjectModal = ({ initialClient = null, onClose, onPosted }) => {
     setError('');
     const missing = {};
     if (!client) missing.client_user_id = 'Choose the client this project is for.';
-    if (!form.title.trim()) missing.title = 'Give the project a name.';
-    if (!form.description.trim()) missing.description = 'Write what the client needs.';
-    if (!(Number(form.budget) > 0)) missing.budget = 'Enter the project fee in ringgit.';
+    if (byPackage && !hasMainPackage(packages, order.selected)) missing.packages = 'Choose at least one package.';
+    if (!byPackage && !form.title.trim()) missing.title = 'Give the project a name.';
+    if (!byPackage && !form.description.trim()) missing.description = 'Write what the client needs.';
+    if (needsBudget && !(Number(form.budget) > 0)) missing.budget = 'Enter the project fee in ringgit.';
     if (Object.keys(missing).length) return setErrors(missing);
 
     setBusy(true);
@@ -69,10 +87,10 @@ const AdminPostProjectModal = ({ initialClient = null, onClose, onPosted }) => {
       const res = await api.post('/campaigns/', {
         client_user_id: client.id,
         title: form.title.trim(),
-        type: form.type,
         description: form.description.trim(),
-        budget: form.budget,
         deadline: form.deadline || null,
+        ...(needsBudget ? { budget: form.budget } : {}),
+        ...(byPackage ? packagePayload(packages, order) : { type: form.type }),
       });
       onPosted?.(res.data);
     } catch (err) {
@@ -87,7 +105,7 @@ const AdminPostProjectModal = ({ initialClient = null, onClose, onPosted }) => {
   const fieldError = (field) => errors[field] && <p className="text-xs text-red-700 mt-1" role="alert">{errors[field]}</p>;
 
   return (
-    <Modal isOpen onClose={close} dismissible={!busy} maxWidth="max-w-xl" icon={<FolderPlus size={20} />}
+    <Modal isOpen onClose={close} dismissible={!busy} maxWidth="max-w-2xl" icon={<FolderPlus size={20} />}
       title="Post a project for a client" subtitle="For a client who told us what they need by WhatsApp or a call. It goes straight to matching.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <div className="alert-error" role="alert"><AlertCircle size={16} className="shrink-0 mt-0.5" /> <span>{error}</span></div>}
@@ -130,34 +148,49 @@ const AdminPostProjectModal = ({ initialClient = null, onClose, onPosted }) => {
           {fieldError('client_user_id')}
         </div>
 
+        {packages.some((p) => !p.is_addon) && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="How to describe the project">
+            {[['package', 'Choose a package'], ['custom', 'Something else']].map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={mode === value} onClick={() => { setMode(value); setErrors({}); }}
+                className={`p-3 rounded-lg border-2 text-sm font-semibold ${mode === value ? 'border-[#00AEEF] bg-[#00AEEF]/5 text-[#0A1748]' : 'border-[rgba(10,23,72,0.12)] text-[#5B6478]'}`}>{label}</button>
+            ))}
+          </div>
+        )}
+        {byPackage && packages.length > 0 && (
+          <div>
+            <PackagePicker packages={packages} value={order} showTalent idPrefix="pp" onChange={(next) => { setOrder(next); setErrors((errs) => ({ ...errs, packages: undefined })); }} />
+            {fieldError('packages')}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="field-label" htmlFor="pp-title">Project name</label>
+            <label className="field-label" htmlFor="pp-title">Project name {byPackage && <span className="font-normal text-[#5B6478]">(optional)</span>}</label>
             <input id="pp-title" value={form.title} onChange={set('title')} className="input" placeholder="Raya promo videos" autoComplete="off" />
             {fieldError('title')}
           </div>
-          <div>
+          {!byPackage && <div>
             <label className="field-label" htmlFor="pp-type">Type of work</label>
             <select id="pp-type" value={form.type} onChange={set('type')} className="input">
               {TYPES.map((t) => <option key={t} value={t}>{campaignTypeLabel(t)}</option>)}
             </select>
             {fieldError('type')}
-          </div>
+          </div>}
         </div>
 
         <div>
-          <label className="field-label" htmlFor="pp-description">What they need</label>
+          <label className="field-label" htmlFor="pp-description">{byPackage ? <>Anything else <span className="font-normal text-[#5B6478]">(optional)</span></> : 'What they need'}</label>
           <textarea id="pp-description" rows={4} value={form.description} onChange={set('description')} className="input"
             placeholder="Paste the brief from the WhatsApp chat: what, where, when, and anything the students should know." />
           {fieldError('description')}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="field-label" htmlFor="pp-budget">Project fee (RM)</label>
+          {needsBudget && <div>
+            <label className="field-label" htmlFor="pp-budget">What the client pays (RM)</label>
             <input id="pp-budget" type="number" min="0" step="0.01" value={form.budget} onChange={set('budget')} className="input" placeholder="1500.00" />
             {fieldError('budget')}
-          </div>
+          </div>}
           <div>
             <label className="field-label" htmlFor="pp-deadline">Deadline <span className="font-normal text-[#5B6478]">(optional)</span></label>
             <input id="pp-deadline" type="date" value={form.deadline} onChange={set('deadline')} className="input" />

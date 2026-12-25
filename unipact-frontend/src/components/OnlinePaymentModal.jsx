@@ -78,7 +78,7 @@ const OnlinePaymentModal = ({ isOpen, onClose, campaign, amount, testMode, allow
           <strong className="font-heading text-2xl text-[#0B1E63]">{formatMoney(amount)}</strong>
         </div>
         <p className="text-sm text-[#5B6478]">
-          Held in escrow. UniPact keeps its {campaign?.service_fee_percent}% service fee and releases the rest to your student team as you approve each milestone.
+          Held in escrow and released as you approve each milestone. UniPact&apos;s service is included in this price.
         </p>
 
         {onlineAvailable && (

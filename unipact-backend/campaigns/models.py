@@ -44,6 +44,17 @@ class Campaign(models.Model):
         help_text="Overrides the default platform cut for this campaign (e.g. 10.00 = 10%). Leave blank to use the site default."
     )
     
+    # What the talent are paid in total: their rate, fixed when the client accepts a quotation (or set by an admin)
+    talent_pay = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # UniPact's percentage on top of the talent rate when this project was posted, used until talent_pay is known.
+    # Empty on projects from before this rule, which keep the percentage-of-the-fee rule above.
+    markup_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+
+    # The packages it was made from, copied with their prices that day (catalog/pricing.py), and the client's
+    # answers to their questions: [{"question", "answer"}]
+    package_lines = models.JSONField(default=list, blank=True)
+    package_answers = models.JSONField(default=list, blank=True)
+
     # V3.0 Specialized Category Fields (REQ-3.3.1)
     software_sub_type = models.CharField(max_length=50, blank=True, null=True) # e.g. CRM, ERP, Landing Page
     required_skills = models.JSONField(default=list, blank=True)
@@ -66,18 +77,33 @@ class Campaign(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def uses_talent_rate(self):
+        """Priced as talent rate + UniPact's percentage, rather than a percentage off the client's fee."""
+        return self.platform_fee_percent is None and (self.talent_pay is not None or self.markup_percent is not None)
+
     def resolved_fee_percent(self):
         if self.platform_fee_percent is not None:
             return self.platform_fee_percent
+        if self.uses_talent_rate:
+            if not self.budget:
+                return Decimal('0')
+            return ((1 - self.student_pool() / self.budget) * 100).quantize(CENT)
         from django.conf import settings
         return Decimal(str(settings.DEFAULT_PLATFORM_FEE_PERCENT))
 
     def net_of_fee(self, amount):
         """What's left of a client payment for the students once UniPact's cut is taken."""
+        if self.uses_talent_rate:
+            return (amount * self.student_pool() / self.budget).quantize(CENT) if self.budget else Decimal('0.00')
         return (amount * (Decimal('100') - self.resolved_fee_percent()) / Decimal('100')).quantize(CENT)
 
     def student_pool(self):
         """The student-facing pool for this project: the full fee minus UniPact's cut."""
+        if self.uses_talent_rate:
+            if self.talent_pay is not None:
+                return self.talent_pay
+            return (self.budget * 100 / (100 + self.markup_percent)).quantize(CENT)
         return self.net_of_fee(self.budget)
 
     def has_pending_offers(self):

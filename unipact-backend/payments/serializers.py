@@ -69,6 +69,14 @@ class QuotationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Quotation
         fields = ['id', 'number', 'campaign_id', 'status', 'line_items', 'discount', 'total', 'payment_terms', 'milestones',
-                  'included', 'excluded', 'scope_notes', 'prepared_by',
+                  'included', 'excluded', 'scope_notes', 'client_needs', 'delivery', 'prepared_by', 'talent_rates', 'talent_pay',
                   'valid_until', 'created_at', 'sent_at', 'responded_at', 'accepted_name', 'po_number', 'po_document', 'change_request']
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if not request or request.user.role != 'ADMIN':
+            data.pop('talent_rates')
+            data.pop('talent_pay')
+        return data

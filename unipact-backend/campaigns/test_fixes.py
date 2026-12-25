@@ -61,12 +61,14 @@ class CampaignAccessControlTests(APITestCase):
         url = reverse('campaign_detail', kwargs={'pk': self.campaign.id})
         self.client.force_authenticate(user=self.lead_user)
         res = self.client.get(url)
-        self.assertEqual((res.data['student_pool'], res.data['service_fee_percent']), ('900.00', '10'))
+        self.assertEqual(res.data['student_pool'], '900.00')
+        # Their own pay only: not the client's price, nor UniPact's share of it
+        self.assertFalse({'budget', 'service_fee_percent', 'platform_fee_percent', 'talent_pay'} & set(res.data))
 
         self.campaign.platform_fee_percent = Decimal('12.50')
         self.campaign.save()
         res = self.client.get(url)
-        self.assertEqual((res.data['student_pool'], res.data['service_fee_percent']), ('875.00', '12.5'))
+        self.assertEqual(res.data['student_pool'], '875.00')
 
     def test_private_workspace_fields_hidden_from_outsiders(self):
         url = reverse('campaign_detail', kwargs={'pk': self.campaign.id})

@@ -56,6 +56,14 @@ class ProjectTeamInvitationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['campaign', 'invited_by', 'invitee_student', 'status', 'created_at', 'updated_at']
 
+def client_milestone_fees(campaign):
+    """{milestone id: the client's price for it}, worked out once per project."""
+    if not hasattr(campaign, '_client_milestone_fees'):
+        from .billing import milestone_fees
+        campaign._client_milestone_fees = {m.pk: fee for m, fee in milestone_fees(campaign)}
+    return campaign._client_milestone_fees
+
+
 class MilestoneSerializer(serializers.ModelSerializer):
     # While submitted: when it is treated as accepted if the client neither approves nor asks for a revision
     review_due_at = serializers.SerializerMethodField()
@@ -71,6 +79,14 @@ class MilestoneSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'campaign', 'amount', 'revisions_used', 'status', 'submitted_at', 'approved_at',
                             'auto_approved', 'created_at', 'updated_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        if request and request.user.is_authenticated and request.user.role == 'COMPANY':
+            # A client sees their own price for the milestone, not what the talent are paid
+            data['amount'] = str(client_milestone_fees(instance.campaign).get(instance.pk, instance.amount))
+        return data
 
     def get_review_due_at(self, obj):
         from .milestones import review_due_at
@@ -96,6 +112,8 @@ class CampaignSerializer(serializers.ModelSerializer):
     service_fee_percent = serializers.SerializerMethodField()
     # Messages in the project's conversation this viewer hasn't read (None unless they are in it)
     unread_messages = serializers.SerializerMethodField()
+    # A monthly package: the same order can be posted again for the next month
+    can_repeat = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
@@ -107,11 +125,12 @@ class CampaignSerializer(serializers.ModelSerializer):
             'assigned_students', 'assigned_students_details', 'client_assets', 'student_deliverables',
             'team_invitations', 'milestones', 'match_offers', 'my_offer', 'awaiting_student_acceptance',
             'payment_structure', 'platform_fee_percent', 'student_pool', 'service_fee_percent', 'is_volunteer',
-            'unread_messages',
+            'unread_messages', 'talent_pay', 'package_lines', 'package_answers', 'can_repeat',
         ]
         # Talent assignment is admin-only (via /match/), never writable by the posting company.
         # payment_structure/platform_fee_percent are admin-only edits enforced in CampaignDetailView.
-        read_only_fields = ['company', 'status', 'created_at', 'is_match_finalized', 'assigned_students', 'match_notes']
+        read_only_fields = ['company', 'status', 'created_at', 'is_match_finalized', 'assigned_students', 'match_notes',
+                            'package_lines', 'package_answers']
 
     # Workspace data that only the owner, assigned talent and admins may see
     PRIVATE_FIELDS = ('client_assets', 'student_deliverables', 'team_invitations')
@@ -128,16 +147,42 @@ class CampaignSerializer(serializers.ModelSerializer):
             attrs['budget'] = 0
         elif 'budget' in attrs and attrs['budget'] is not None and attrs['budget'] <= 0:
             raise serializers.ValidationError({'budget': ['Enter the project budget in ringgit.']})
+        pay = attrs.get('talent_pay')
+        if pay is not None and pay > attrs.get('budget', getattr(self.instance, 'budget', pay)):
+            raise serializers.ValidationError({'talent_pay': ['The talent can’t be paid more than the client pays.']})
         return attrs
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get('request')
+        self.hide_money(data, request.user.role if request and request.user.is_authenticated else None)
         if request is None or can_view_workspace(request.user, instance):
             return data
         for field in self.PRIVATE_FIELDS:
             data.pop(field, None)
         return data
+
+    # A client pays one price and the talent get theirs: only admins see both sides
+    CLIENT_MONEY = ('budget', 'platform_fee_percent', 'service_fee_percent', 'talent_pay')
+    TALENT_MONEY = ('student_pool', 'platform_fee_percent', 'service_fee_percent', 'talent_pay')
+
+    def hide_money(self, data, role):
+        if role == 'ADMIN':
+            return
+        for field in self.CLIENT_MONEY if role == 'STUDENT' else self.TALENT_MONEY:
+            data.pop(field, None)
+        shown = ('name', 'unit', 'is_addon', 'quantity', 'included', 'excluded', 'client_needs', 'delivery', 'revisions')
+        if role == 'COMPANY':
+            shown += ('client_price', 'client_price_min', 'on_request')
+        data['package_lines'] = [{k: line[k] for k in shown if k in line} for line in data.get('package_lines') or []]
+
+    def get_can_repeat(self, obj):
+        return any(line.get('unit') == 'MONTH' for line in obj.package_lines)
+
+    def validate_talent_pay(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('Enter what the talent are paid, in ringgit.')
+        return value
 
     def _user(self):
         request = self.context.get('request')
@@ -221,7 +266,7 @@ class CampaignDetailSerializer(CampaignSerializer):
         quotations = obj.quotations.all()
         if request.user.role != 'ADMIN':
             quotations = quotations.exclude(status='DRAFT')
-        return QuotationSerializer(quotations, many=True).data
+        return QuotationSerializer(quotations, many=True, context=self.context).data
 
     def get_invoice(self, obj):
         # The bank-transfer invoice still awaiting payment, for the owning client and admins only
@@ -238,10 +283,11 @@ class CampaignDetailSerializer(CampaignSerializer):
         request = self.context.get('request')
         if not request or not can_view_workspace(request.user, obj) or request.user.role == 'STUDENT':
             return None
-        from .utils import escrow_summary
+        from .utils import client_escrow, escrow_summary
         from payments import toyyibpay
         return {
             **escrow_summary(obj),
+            **(client_escrow(obj) if request.user.role != 'ADMIN' else {}),
             # Whether this viewer can pay the balance online right now, so the page knows to offer "Pay now"
             'pay_online': toyyibpay.is_available_to(request.user),
             'pay_online_test': toyyibpay.is_sandbox(),

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { AlertCircle, Briefcase, CheckCircle2, Copy, FolderPlus, GraduationCap, Loader2, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import api from '../api/client';
 import Modal from './Modal';
-import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, ORG_TYPES } from '../utils/constants';
+import { DOMAIN_OPTIONS, ORG_TYPES } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 import { getErrorMessage } from '../utils/format';
 
 const TYPES = [
@@ -35,6 +36,7 @@ const fieldErrors = (data) => Object.fromEntries(
 // up several people in a row. For a client who'd rather UniPact handled everything (a WhatsApp chat or
 // a call), the email can wait: the admin sends it later from the account's details.
 const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onCreated, onView, onPostProject }) => {
+  const { universities, skills } = useOptions();
   const [role, setRole] = useState(initialRole);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -206,7 +208,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                 <div>
                   <label className="field-label" htmlFor="ca-university">University</label>
                   <input id="ca-university" list="ca-universities" required value={form.university} onChange={set('university')} className="input" autoComplete="off" />
-                  <datalist id="ca-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                  <datalist id="ca-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                   {fieldError('university')}
                 </div>
                 <div>
@@ -224,6 +226,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                 <div>
                   <label className="field-label" htmlFor="ca-skills">Skills <span className="font-normal text-[#5B6478]">(optional)</span></label>
                   <input id="ca-skills" value={form.skills} onChange={set('skills')} className="input" placeholder="React, Figma, CapCut" />
+                  <p className="field-hint">Separate with commas. Your list: {skills.join(', ')}</p>
                   {fieldError('skills')}
                 </div>
               </div>
@@ -247,7 +250,7 @@ const AdminCreateAccountModal = ({ isOpen, initialRole = 'STUDENT', onClose, onC
                   <div>
                     <label className="field-label" htmlFor="ca-club-university">University</label>
                     <input id="ca-club-university" list="ca-club-universities" required value={form.university} onChange={set('university')} className="input" autoComplete="off" />
-                    <datalist id="ca-club-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                    <datalist id="ca-club-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                     {fieldError('university')}
                   </div>
                 ) : form.org_type === 'INDIVIDUAL' ? null : (

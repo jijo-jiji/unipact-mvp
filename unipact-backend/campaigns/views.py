@@ -56,6 +56,35 @@ class CampaignListCreateView(generics.ListCreateAPIView):
         # Default: Only show OPEN campaigns (Public Board)
         return Campaign.objects.filter(status=Campaign.Status.OPEN).select_related('company')
 
+    def create(self, request, *args, **kwargs):
+        # Choosing packages fills in the price and the brief. The prices are always this server's, not the browser's
+        self.package_fields = {}
+        data = request.data
+        if data.get('packages') and request.user.role in (User.Role.COMPANY, User.Role.ADMIN):
+            from catalog import pricing
+            self.package_fields = pricing.project_fields(data, for_client=request.user.role == User.Role.COMPANY)
+            data = {**{k: data.get(k) for k in data}, **self.package_fields, 'is_volunteer': False}
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    def pricing_fields(self):
+        from catalog import site_settings
+        fields = {'markup_percent': site_settings.markup_percent(), 'talent_pay': None}
+        if self.package_fields:
+            from catalog.pricing import total
+            lines = self.package_fields['package_lines']
+            fields.update(package_lines=lines, package_answers=self.package_fields['package_answers'])
+            if not any(line.get('on_request') for line in lines):
+                fields['talent_pay'] = total(lines, 'talent_rate')
+        return fields
+
+    def draft_quotation(self, campaign):
+        if campaign.package_lines:
+            from catalog.pricing import draft_quotation
+            draft_quotation(campaign, self.request.user if self.request.user.role == User.Role.ADMIN else None)
+
     def perform_create(self, serializer):
         if self.request.user.role == User.Role.ADMIN:
             return self.create_for_client(serializer)
@@ -79,7 +108,9 @@ class CampaignListCreateView(generics.ListCreateAPIView):
             status=Campaign.Status.OPEN,
             payment_structure=Campaign.PaymentStructure.UPFRONT,
             platform_fee_percent=None,
+            **self.pricing_fields(),
         )
+        self.draft_quotation(instance)
 
         # Log Event
         from users.models import SystemLog
@@ -110,7 +141,9 @@ class CampaignListCreateView(generics.ListCreateAPIView):
             status=Campaign.Status.OPEN,
             payment_structure=Campaign.PaymentStructure.UPFRONT,
             platform_fee_percent=None,
+            **self.pricing_fields(),
         )
+        self.draft_quotation(instance)
         log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO,
                   f"Admin {self.request.user.email} posted '{instance.title}' for {company.company_name}")
 
@@ -133,7 +166,7 @@ class CampaignDetailView(generics.RetrieveUpdateDestroyAPIView):
             raise exceptions.PermissionDenied("You do not have permission to modify this campaign.")
         # The escrow fee/payment structure is an admin-only lever, even for the owning company
         if request.method in ('PUT', 'PATCH') and request.user.role != User.Role.ADMIN:
-            for field in ('payment_structure', 'platform_fee_percent'):
+            for field in ('payment_structure', 'platform_fee_percent', 'talent_pay'):
                 if field in request.data:
                     raise exceptions.PermissionDenied("Only UniPact admins can change a project's fee or payment structure.")
 
@@ -141,17 +174,66 @@ class CampaignDetailView(generics.RetrieveUpdateDestroyAPIView):
         campaign = serializer.instance
         money_changed = any(
             field in serializer.validated_data and serializer.validated_data[field] != getattr(campaign, field)
-            for field in ('budget', 'platform_fee_percent')
+            for field in ('budget', 'platform_fee_percent', 'talent_pay')
         )
         # Once the client has paid and work has started, the budget and fee are what that payment
         # and the milestone amounts were based on - changing them now would make escrow disagree
         # with the plan.
         if money_changed and campaign.is_match_finalized:
             raise exceptions.ValidationError({"error": "The budget and fee are locked once the match is finalized."})
+        changes, new = {}, serializer.validated_data
+        if new.get('talent_pay') is not None:
+            changes['platform_fee_percent'] = None  # an exact amount replaces a percentage
+        elif new.get('platform_fee_percent') is not None:
+            changes['talent_pay'] = None
+        elif 'budget' in new and campaign.talent_pay is not None and campaign.budget:
+            changes['talent_pay'] = (campaign.talent_pay * new['budget'] / campaign.budget).quantize(Decimal('0.01'))  # the same share
         with db_transaction.atomic():
-            campaign = serializer.save()
+            campaign = serializer.save(**changes)
             if money_changed:
                 recompute_milestone_amounts(campaign)
+
+class RepeatCampaignView(APIView):
+    """POST: order a monthly package again for the next month, at today's prices."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, campaign_id):
+        import re
+        from catalog import pricing, site_settings
+
+        campaign = get_object_or_404(Campaign.objects.select_related('company__user'), pk=campaign_id)
+        is_owner = request.user.role == User.Role.COMPANY and campaign.company.user_id == request.user.id
+        if not (is_owner or request.user.role == User.Role.ADMIN):
+            raise exceptions.PermissionDenied("Only the client or an admin can repeat a project.")
+        if is_owner and campaign.company.verification_status == CompanyProfile.VerificationStatus.HIGH_RISK:
+            raise exceptions.PermissionDenied("Your account is under review (High Risk). You cannot post campaigns yet.")
+        if not any(line.get('unit') == 'MONTH' for line in campaign.package_lines):
+            return Response({"error": "Only a monthly package can be repeated."}, status=status.HTTP_400_BAD_REQUEST)
+
+        match = re.search(r' \(month (\d+)\)$', campaign.title)
+        month = int(match.group(1)) + 1 if match else 2
+        title = (campaign.title[:match.start()] if match else campaign.title)[:235] + f' (month {month})'
+        with db_transaction.atomic():
+            # Locked, so a double click can't post two
+            CompanyProfile.objects.select_for_update().get(pk=campaign.company_id)
+            if Campaign.objects.filter(company=campaign.company, title=title).exists():
+                return Response({"error": f"“{title}” is already posted."}, status=status.HTTP_400_BAD_REQUEST)
+            fields = pricing.project_fields({
+                'packages': [{'id': line['package_id'], 'quantity': line['quantity']} for line in campaign.package_lines],
+                'answers': campaign.package_answers, 'title': title, 'description': campaign.description, 'budget': campaign.budget,
+            }, for_client=False)
+            on_request = any(line.get('on_request') for line in fields['package_lines'])
+            repeat = Campaign.objects.create(
+                **fields, company=campaign.company, status=Campaign.Status.OPEN, markup_percent=site_settings.markup_percent(),
+                talent_pay=None if on_request else pricing.total(fields['package_lines'], 'talent_rate'),
+                target_platforms=campaign.target_platforms, campaign_objective=campaign.campaign_objective,
+            )
+            pricing.draft_quotation(repeat, request.user if request.user.role == User.Role.ADMIN else None)
+        from users.models import SystemLog
+        from users.utils import log_event
+        log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO, f"'{repeat.title}' posted for {campaign.company.company_name}")
+        return Response(CampaignSerializer(repeat, context={'request': request}).data, status=status.HTTP_201_CREATED)
+
 
 class ApplicationCreateView(generics.CreateAPIView):
     serializer_class = ApplicationSerializer
@@ -431,7 +513,7 @@ class AdminMatchmakingAssignView(APIView):
         waiting = campaign.has_pending_offers()
         return Response({
             "message": "Offer sent. The client can confirm once every student accepts." if waiting else "Team updated and ready for the client to confirm.",
-            "campaign": CampaignSerializer(campaign).data
+            "campaign": CampaignSerializer(campaign, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
 
@@ -580,7 +662,7 @@ class FinalizeMatchView(APIView):
 
         return Response({
             "message": "Match finalized successfully. Project is now IN_PROGRESS.",
-            "campaign": CampaignSerializer(campaign).data
+            "campaign": CampaignSerializer(campaign, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
 
@@ -676,7 +758,7 @@ class StudentSubmitMilestoneView(APIView):
         milestone.save()
 
         notifications.work_submitted(campaign, request.user.student_profile.full_name, milestone.title)
-        return Response(MilestoneSerializer(milestone).data)
+        return Response(MilestoneSerializer(milestone, context={'request': request}).data)
 
 
 class ReviewMilestoneView(APIView):
@@ -718,7 +800,7 @@ class ReviewMilestoneView(APIView):
                     milestone.deliverable_notes = feedback
                 milestone.save()
             log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO, f"Revision requested on milestone '{milestone.title}' for '{campaign.title}'")
-            return Response(MilestoneSerializer(milestone).data)
+            return Response(MilestoneSerializer(milestone, context={'request': request}).data)
 
         # Approval releases money; the same function runs when the client's review period ends
         try:
@@ -726,6 +808,15 @@ class ReviewMilestoneView(APIView):
         except NotAwaitingReview as exc:
             return Response({"error": f"This milestone is {exc.milestone.get_status_display()}, not awaiting review."}, status=status.HTTP_400_BAD_REQUEST)
         except EscrowShort as exc:
+            if not is_admin:
+                # In the client's own money: what this milestone still needs from them
+                from .serializers import client_milestone_fees
+                from .utils import client_escrow
+                available, required = client_escrow(campaign)['available'], client_milestone_fees(campaign).get(milestone_id, exc.required)
+                return Response({
+                    "error": f"This milestone costs RM {required}, but only RM {available} of your payment is left. Pay the balance to approve it.",
+                    "code": "escrow_insufficient", "available": available, "required": required,
+                }, status=status.HTTP_402_PAYMENT_REQUIRED)
             return Response({
                 "error": (
                     f"Only RM {exc.available} of the client's escrow is available, but this "
@@ -738,8 +829,9 @@ class ReviewMilestoneView(APIView):
             }, status=status.HTTP_402_PAYMENT_REQUIRED)
 
         return Response({
-            "milestone": MilestoneSerializer(milestone).data,
-            "payouts": PayoutSerializer(payouts, many=True).data,
+            "milestone": MilestoneSerializer(milestone, context={'request': request}).data,
+            # Payouts carry the students' pay and bank details, so they are for admins only
+            "payouts": PayoutSerializer(payouts, many=True).data if is_admin else [],
         })
 
 

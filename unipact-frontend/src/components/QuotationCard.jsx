@@ -110,7 +110,7 @@ const QuotationCard = ({ campaign, onChanged, onAgreementRequired }) => {
           ? `Paid milestone by milestone: ${quotation.milestones.map((m) => `${m.title} (${Number(m.percentage)}%)`).join(', ')}. Each milestone is invoiced and paid before work on it starts.`
           : 'One payment of the full amount before work starts.'}
       </p>
-      {[['Included', quotation.included], ['Not included', quotation.excluded]].filter(([, text]) => text).map(([label, text]) => (
+      {[['Included', quotation.included], ['Not included', quotation.excluded], ['What we need from you to start', quotation.client_needs], ['Delivery', quotation.delivery]].filter(([, text]) => text).map(([label, text]) => (
         <p key={label} className="text-sm whitespace-pre-line"><strong className="block">{label}</strong>{text}</p>
       ))}
       {quotation.scope_notes && <p className="text-sm whitespace-pre-line bg-[#F5F7FC] rounded-lg p-3">{quotation.scope_notes}</p>}

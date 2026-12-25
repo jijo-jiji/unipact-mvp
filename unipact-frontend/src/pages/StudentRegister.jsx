@@ -4,7 +4,8 @@ import RegisterBackLink from '../components/RegisterBackLink';
 import { GraduationCap, AlertCircle, ArrowRight, Loader2, Info } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../utils/format';
-import { EMPTY_STUDENT_CONTACT, MALAYSIAN_UNIVERSITIES, STUDENT_CONTACT_FIELDS } from '../utils/constants';
+import { EMPTY_STUDENT_CONTACT, STUDENT_CONTACT_FIELDS } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 import StudentContactFields from '../components/StudentContactFields';
 import TermsConsent from '../components/TermsConsent';
 import { AGREEMENTS } from '../utils/agreements';
@@ -12,6 +13,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 
 const StudentRegister = () => {
   usePageTitle('Join as a student');
+  const { universities, skills } = useOptions();
   const navigate = useNavigate();
   const { registerStudent } = useAuth();
 
@@ -19,7 +21,7 @@ const StudentRegister = () => {
     email: '',
     password: '',
     full_name: '',
-    university: MALAYSIAN_UNIVERSITIES[0],
+    university: '',
     major: '',
     domain_focus: 'SOFTWARE_DEV',
     skills: '',
@@ -138,8 +140,9 @@ const StudentRegister = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="field-label" htmlFor="university">University</label>
-              <select id="university" name="university" value={formData.university} onChange={handleChange} className="input">
-                {MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}
+              <select id="university" name="university" value={formData.university} onChange={handleChange} required className="input">
+                <option value="">Choose your university</option>
+                {universities.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
             <div>
@@ -158,7 +161,7 @@ const StudentRegister = () => {
           <div>
             <label className="field-label" htmlFor="skills">Skills</label>
             <input id="skills" name="skills" required value={formData.skills} onChange={handleChange} placeholder="React, Django, Figma, TikTok editing" className="input" />
-            <p className="field-hint">Separate skills with commas. These help admins match you to the right projects.</p>
+            <p className="field-hint">Separate skills with commas. These help admins match you to the right projects.{skills.length > 0 && ` For example: ${skills.join(', ')}.`}</p>
           </div>
 
           <div>

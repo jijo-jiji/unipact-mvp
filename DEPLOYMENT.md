@@ -20,7 +20,7 @@ Do these in order. Each step gives you a value the next one needs. Paste secrets
    The first deploy installs, migrates and starts. Wait for *Live*, then open `https://unipact-api.onrender.com/api/health/` (your Render URL): it should say ok. The Starter plan (about USD 7/month) keeps the API awake; the free plan sleeps and has no Shell.
 5. **API domain:** Render service, then *Settings*, then *Custom Domains*, then add `api.unipact.my`. Render shows a CNAME target. In **Vercel**, go to *Domains*, then `unipact.my`, then *DNS Records*, and add `CNAME api → <render target>` (this replaces the wildcard that currently sends `api` to Vercel). Wait for Render to show the certificate as issued.
 6. **App (Vercel):** *Add New*, then *Project*, then import the same repo. Set *Root Directory* to `unipact-frontend` (framework Vite; build `npm run build`, output `dist`). Environment variables:
-   - `VITE_API_BASE_URL=https://api.unipact.my/api`, `VITE_SITE_URL=https://app.unipact.my`, `VITE_SERVICE_FEE_PERCENT=10`
+   - `VITE_API_BASE_URL=https://api.unipact.my/api`, `VITE_SITE_URL=https://app.unipact.my`
    - `VITE_LEGAL_ENTITY_NAME`, `VITE_LEGAL_REGISTRATION_NO`, `VITE_LEGAL_ADDRESS`, `VITE_CONTACT_EMAIL`: exactly as on the SSM certificate
 
    Deploy, then *Settings*, then *Domains*, then add `app.unipact.my` (Vercel adds the DNS record itself because it hosts `unipact.my`).
@@ -103,7 +103,7 @@ cd unipact-backend && gunicorn unipact_backend.wsgi:application --bind 0.0.0.0:$
 | `DATABASE_URL` | `postgres://…` | From your PostgreSQL provider |
 | `USE_S3` + `AWS_*` | see `.env.example` | Cloudflare R2 / S3 bucket for uploads (keep the bucket **private**; links are signed) |
 | `FRONTEND_URL` | `https://app.unipact.my` | Used to build links in emails (password reset, notifications) |
-| `DEFAULT_PLATFORM_FEE_PERCENT` | `10` | UniPact's default cut of each project fee; admins can override it per project |
+| `DEFAULT_PLATFORM_FEE_PERCENT` | `10` | UniPact's cut on projects posted before the talent-rate rule only. New projects use the percentage in the admin hub (Settings) |
 | `EMAIL_HOST` + `EMAIL_*` | see `.env.example` | Any SMTP provider (Resend, Brevo, SendGrid, Amazon SES…). To start with the project Gmail instead, see "Sending email from Gmail" below |
 | `DEFAULT_FROM_EMAIL` | `UniPact <no-reply@unipact.my>` | Verify this domain with your email provider (SPF/DKIM) or emails land in spam |
 | `SUPPORT_EMAIL` | `support@unipact.my` | Reply-to address shown in emails |

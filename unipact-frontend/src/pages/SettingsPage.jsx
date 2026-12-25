@@ -8,7 +8,8 @@ import PasswordField from '../components/PasswordField';
 import StatusBadge from '../components/StatusBadge';
 import { getErrorMessage } from '../utils/format';
 import { meetsPasswordRules } from '../utils/password';
-import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, MALAYSIAN_BANKS, ORG_TYPES } from '../utils/constants';
+import { DOMAIN_OPTIONS, MALAYSIAN_BANKS, ORG_TYPES } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 import StudentContactFields from '../components/StudentContactFields';
 import api from '../api/client';
 import { LEGAL } from '../utils/legal';
@@ -103,6 +104,7 @@ const Section = ({ id, title, description, children }) => (
 );
 
 const SkillsInput = ({ value, onChange }) => {
+  const { skills } = useOptions();
   const [draft, setDraft] = useState('');
 
   const add = (raw) => {
@@ -138,8 +140,10 @@ const SkillsInput = ({ value, onChange }) => {
         }}
         onBlur={() => draft && add(draft)}
         placeholder="Type a skill and press Enter"
+        list="settings-skill-list"
         className="input"
       />
+      <datalist id="settings-skill-list">{skills.filter((s) => !value.includes(s)).map((s) => <option key={s} value={s} />)}</datalist>
       <p className="field-hint">Press Enter or type a comma to add. Admins use these to match you to projects.</p>
     </div>
   );
@@ -147,6 +151,7 @@ const SkillsInput = ({ value, onChange }) => {
 
 const SettingsPage = () => {
   usePageTitle('Account settings');
+  const { universities } = useOptions();
   const { user, updateAccount, changePassword } = useAuth();
   const { showToast } = useToast();
 
@@ -419,7 +424,7 @@ const SettingsPage = () => {
                         <div>
                           <label className="field-label" htmlFor="s-uni">University</label>
                           <input id="s-uni" required list="settings-universities" value={profile.university} onChange={set('university')} className="input" />
-                          <datalist id="settings-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                          <datalist id="settings-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                         </div>
                         <div>
                           <label className="field-label" htmlFor="s-major">Course / major</label>
@@ -541,7 +546,7 @@ const SettingsPage = () => {
                         <div>
                           <label className="field-label" htmlFor="c-uni">University</label>
                           <input id="c-uni" required list="settings-universities-client" value={profile.university} onChange={set('university')} className="input" />
-                          <datalist id="settings-universities-client">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                          <datalist id="settings-universities-client">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                         </div>
                       ) : orgType === 'INDIVIDUAL' ? null : (
                         <div>
@@ -563,7 +568,7 @@ const SettingsPage = () => {
                       <div>
                         <label className="field-label" htmlFor="cl-uni">University</label>
                         <input id="cl-uni" required list="settings-universities-club" value={profile.university} onChange={set('university')} className="input" />
-                        <datalist id="settings-universities-club">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                        <datalist id="settings-universities-club">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                       </div>
                     </div>
                   )}

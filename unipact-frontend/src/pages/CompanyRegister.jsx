@@ -5,7 +5,8 @@ import { Building2, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../utils/format';
 import TermsConsent from '../components/TermsConsent';
-import { MALAYSIAN_UNIVERSITIES, ORG_TYPES } from '../utils/constants';
+import { ORG_TYPES } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 const PUBLIC_DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'];
@@ -21,6 +22,7 @@ const CompanyRegister = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   usePageTitle('Create a client account');
+  const { universities } = useOptions();
 
   const domain = formData.email.split('@')[1]?.toLowerCase();
   const isPublicDomain = PUBLIC_DOMAINS.includes(domain);
@@ -115,7 +117,7 @@ const CompanyRegister = () => {
               <div>
                 <label className="field-label" htmlFor="company-university">University</label>
                 <input id="company-university" required list="register-club-universities" value={formData.university} onChange={update('university')} className="input" />
-                <datalist id="register-club-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                <datalist id="register-club-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
               </div>
             ) : (
               <div>

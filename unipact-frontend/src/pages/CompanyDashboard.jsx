@@ -8,7 +8,6 @@ import EmailVerificationBanner from '../components/EmailVerificationBanner';
 import StatusBadge from '../components/StatusBadge';
 import { campaignTypeLabel, formatDate, formatMoney } from '../utils/format';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { SERVICE_FEE_PERCENT } from '../utils/constants';
 
 const TABS = [
   { key: 'recruiting', label: 'Finding talent', statuses: ['OPEN', 'MATCHED'] },
@@ -107,9 +106,9 @@ const CompanyDashboard = () => {
             </div>
           ))}
           <div className="card p-5">
-            <span className="text-xs uppercase font-semibold tracking-wider text-[#5B6478] block mb-1">Service fee</span>
+            <span className="text-xs uppercase font-semibold tracking-wider text-[#5B6478] block mb-1">Pricing</span>
             <div className="font-heading text-xl font-extrabold mt-1.5 flex items-center gap-2">
-              <ShieldCheck size={20} className="text-[#00AEEF]" /> {SERVICE_FEE_PERCENT}% per project
+              <ShieldCheck size={20} className="text-[#00AEEF]" /> One clear price
             </div>
           </div>
         </div>
@@ -203,7 +202,7 @@ const CompanyDashboard = () => {
             </div>
             <div className="bg-[#F5F7FC] border border-[rgba(10,23,72,0.08)] p-5 rounded-xl">
               <p className="text-sm text-[#5B6478]">
-                Posting is free. When you confirm your student team, you pay the project budget into escrow. UniPact keeps {SERVICE_FEE_PERCENT}% and releases the rest to the team as you approve each milestone.
+                Posting is free. When you confirm your student team, you pay the project price into escrow, with UniPact&apos;s service included. It is released as you approve each milestone.
               </p>
             </div>
             <button onClick={() => navigate('/company/treasury')} className="btn-secondary w-full">

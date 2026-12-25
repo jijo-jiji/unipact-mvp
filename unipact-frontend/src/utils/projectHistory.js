@@ -1,6 +1,7 @@
 // What has happened on a project so far, built from what the project already records.
 // Used by the progress bar's phase history and the overview's latest activity, on both the client's
 // project page and the student's.
+import { projectPrice } from './catalog';
 import { formatDate, formatMoney } from './format';
 
 export const formatDateTime = (value) => {
@@ -24,7 +25,7 @@ export const phaseEvents = (campaign, { viewer = 'client', myProfileId = null } 
   // Posted
   const deliverableCount = (campaign.requirements || []).length;
   add('OPEN', campaign.created_at, forStudent ? `${campaign.company_name || 'The client'} posted this project` : 'You posted this project', [
-    forStudent ? `Team pay ${formatMoney(campaign.student_pool ?? campaign.budget)}` : `Budget ${formatMoney(campaign.budget)}`,
+    forStudent ? `Team pay ${formatMoney(campaign.student_pool ?? campaign.budget)}` : `Price ${projectPrice(campaign)}`,
     `due ${formatDate(campaign.deadline, 'date flexible')}`,
     deliverableCount > 0 && `${plural(deliverableCount, 'deliverable')} requested`,
   ].filter(Boolean).join(' · '));
@@ -65,7 +66,7 @@ export const phaseEvents = (campaign, { viewer = 'client', myProfileId = null } 
     }
     if (m.status === 'APPROVED') {
       add('IN_PROGRESS', m.approved_at, m.auto_approved ? `${name} was accepted automatically when the review period ended` : `${name} was approved`,
-        `${formatMoney(m.amount)} released to ${forStudent ? 'the' : 'your'} team`);
+        `${formatMoney(m.amount)} released${forStudent ? ' to the team' : ' from escrow'}`);
     }
   });
   (campaign.student_deliverables || []).forEach((d) => {

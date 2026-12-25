@@ -4,7 +4,8 @@ import api from '../api/client';
 import Modal from './Modal';
 import StatusBadge from './StatusBadge';
 import { useToast } from '../context/ToastContext';
-import { DOMAIN_OPTIONS, MALAYSIAN_UNIVERSITIES, ORG_TYPES, orgTypeLabel } from '../utils/constants';
+import { DOMAIN_OPTIONS, ORG_TYPES, orgTypeLabel } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 import { domainLabel, formatDate, formatMoney, getErrorMessage } from '../utils/format';
 
 // What an admin may correct, per account type. Email, bank details and documents stay with the owner.
@@ -49,6 +50,7 @@ const DocumentLink = ({ href, label = 'View document' }) =>
 
 // Full details of one account for an admin: read everything before approving, and correct what was mistyped.
 const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = false }) => {
+  const { universities, skills } = useOptions();
   const { showToast } = useToast();
   const [detail, setDetail] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -329,7 +331,7 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                 <div>
                   <label className="field-label" htmlFor="au-uni">University</label>
                   <input id="au-uni" required list="au-universities" value={form.university} onChange={set('university')} className="input" />
-                  <datalist id="au-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                  <datalist id="au-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                 </div>
                 <div>
                   <label className="field-label" htmlFor="au-major">Course / major</label>
@@ -347,6 +349,7 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
               <div>
                 <label className="field-label" htmlFor="au-skills">Skills</label>
                 <input id="au-skills" value={form.skills} onChange={set('skills')} className="input" placeholder="React, Django, Figma" />
+                  <p className="field-hint">Separate with commas. Your list: {skills.join(', ')}</p>
                 <p className="field-hint">Separate skills with commas.</p>
               </div>
               <div>
@@ -376,7 +379,7 @@ const AdminUserModal = ({ userId, onClose, onChanged, onVerdict, verdictBusy = f
                 <div>
                   <label className="field-label" htmlFor="au-club-uni">University</label>
                   <input id="au-club-uni" required list="au-club-universities" value={form.university} onChange={set('university')} className="input" />
-                  <datalist id="au-club-universities">{MALAYSIAN_UNIVERSITIES.map((u) => <option key={u} value={u} />)}</datalist>
+                  <datalist id="au-club-universities">{universities.map((u) => <option key={u} value={u} />)}</datalist>
                 </div>
               ) : form.org_type === 'INDIVIDUAL' ? null : (
                 <div>

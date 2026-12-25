@@ -30,6 +30,40 @@ def paid_project_fees(campaign):
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
 
+def funded_pool(campaign, paid):
+    """How much of the students' pool the client's payments so far cover.
+
+    A fully paid milestone funds exactly its own amount. Converting the total instead could come out a cent
+    short of the milestone and block its release."""
+    from .billing import milestone_fees
+
+    fees = milestone_fees(campaign) if campaign.uses_talent_rate else []
+    if not fees or sum((m.amount for m, _ in fees), Decimal('0')) != campaign.student_pool():
+        return campaign.net_of_fee(paid)
+    funded = Decimal('0.00')
+    for milestone, fee in fees:
+        if paid < fee:
+            return funded + ((milestone.amount * paid / fee).quantize(CENT) if fee else Decimal('0.00'))
+        funded += milestone.amount
+        paid -= fee
+    return funded + campaign.net_of_fee(paid)
+
+
+def client_escrow(campaign):
+    """The same as campaign_escrow in the client's own money: what they paid, and how much of it the
+    milestones they approved have used. Clients aren't shown what the talent are paid."""
+    from .billing import milestone_fees
+
+    paid = paid_project_fees(campaign)
+    fees = milestone_fees(campaign)
+    if fees:
+        released = sum((fee for m, fee in fees if m.status == 'APPROVED'), Decimal('0.00'))
+    else:
+        released = paid if campaign.payouts.exists() else Decimal('0.00')
+    released = min(released, paid)
+    return {'collected': paid, 'released': released, 'available': paid - released}
+
+
 def campaign_escrow(campaign):
     """Money actually collected from the client for this project, vs. already released to students.
 
@@ -39,7 +73,7 @@ def campaign_escrow(campaign):
     """
     from payments.models import Payout
 
-    collected = campaign.net_of_fee(paid_project_fees(campaign))
+    collected = funded_pool(campaign, paid_project_fees(campaign))
     released = Payout.objects.filter(campaign=campaign).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
     return {'collected': collected, 'released': released, 'available': collected - released}
@@ -145,7 +179,8 @@ def generate_campaign_report(campaign):
     # Details
     p.setFont("Helvetica", 12)
     p.drawString(100, 730, f"Company: {campaign.company.company_name}")
-    p.drawString(100, 710, f"Budget: {campaign.budget}")
+    if not campaign.assigned_students.exists():  # the team reads this too, and they aren't shown the client's price
+        p.drawString(100, 710, f"Budget: {campaign.budget}")
     
     # Awarded application (the report is generated after completion, so include COMPLETED)
     awarded_app = campaign.applications.filter(status__in=['AWARDED', 'SUBMITTED', 'COMPLETED']).first()
