@@ -67,13 +67,16 @@ class SettingsView(APIView):
                 if key == 'bank_account_number':
                     before, value = mask(before), mask(value)
                 change = f'{before or "empty"} to {value or "empty"}' if not isinstance(value, list) else f'{len(before)} to {len(value)} lines'
-                if spec.get('area') == 'website':
+                name = spec['label']
+                if 'tokens' in spec:
+                    name = f"{spec['group']}: {name.lower()}"
+                if spec.get('area') == 'website' or 'tokens' in spec:
                     change = 'new wording'
                 if spec.get('bank'):
                     log_event(SystemLog.Category.SECURITY, SystemLog.Level.WARNING, f"{request.user.email} changed UniPact’s bank account, {spec['label'].lower()}: {change}")
                     continue
                 log_event(SystemLog.Category.FINANCIAL if site_settings.SETTINGS[key]['group'] == 'Pricing' else SystemLog.Category.GROWTH,
-                          SystemLog.Level.INFO, f"{request.user.email} changed the setting “{site_settings.SETTINGS[key]['label']}”: {change}")
+                          SystemLog.Level.INFO, f"{request.user.email} changed the setting “{name}”: {change}")
         if bank_before:
             notifications.unipact_bank_changed(request.user, bank_before, self.bank())
         return self.get(request)

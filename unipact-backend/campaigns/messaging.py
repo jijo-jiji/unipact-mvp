@@ -9,7 +9,7 @@ the number of days in the admin settings after completion, and is read-only afte
 
 A new message emails the client and the team, but sparingly: not the person who wrote it, not someone
 who has the conversation open, and not anyone already emailed about this project within
-PROJECT_MESSAGE_EMAIL_INTERVAL_MINUTES. Admins are not emailed; they follow conversations in the Admin hub.
+the time set under Emails. Admins are not emailed; they follow conversations in the Admin hub.
 """
 from datetime import timedelta
 
@@ -114,7 +114,7 @@ def notify_new_message(message, now=None):
     campaign = message.campaign
     now = now or timezone.now()
     present_since = now - timedelta(seconds=PRESENT_SECONDS)
-    quiet_since = now - timedelta(minutes=settings.PROJECT_MESSAGE_EMAIL_INTERVAL_MINUTES)
+    quiet_since = now - timedelta(minutes=site_settings.get('reminder_chat_minutes'))
     sender_name, _role = _sender(message.sender)
 
     emailed = []

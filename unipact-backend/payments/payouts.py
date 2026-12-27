@@ -4,11 +4,11 @@ from django.conf import settings
 from django.utils import timezone
 
 from campaigns.workdays import add_working_days
+from catalog import site_settings
 
 from .models import Payout
 
 UNPAID = (Payout.Status.PROCESSING, Payout.Status.PENDING)
-REMIND_WORKING_DAYS_BEFORE = 2
 
 
 def due_at(payout):
@@ -20,12 +20,12 @@ def is_overdue(payout, now=None):
 
 
 def send_payout_reminders(now=None):
-    """Email the admins once about each unpaid payout that is within 2 working days of its deadline (or
-    past it). Returns how many payouts were included."""
+    """Email the admins once about each unpaid payout that is close to its deadline or past it; admins set
+    how many working days before. Returns how many payouts were included."""
     from unipact_backend import notifications
 
     now = now or timezone.now()
-    remind_after = max(settings.PAYOUT_WORKING_DAYS - REMIND_WORKING_DAYS_BEFORE, 0)
+    remind_after = max(settings.PAYOUT_WORKING_DAYS - site_settings.get('reminder_payout_days'), 0)
     due_soon = [
         payout for payout in Payout.objects.filter(status__in=UNPAID, reminder_sent_at__isnull=True)
         .select_related('student', 'campaign')

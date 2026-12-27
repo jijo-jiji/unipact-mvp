@@ -68,6 +68,12 @@ const AdminSettingsPanel = ({ area = null }) => {
           <a href="/" target="_blank" rel="noreferrer" className="text-[#00729F] font-semibold underline">Open the home page</a>
         </p>
       )}
+      {area === 'emails' && (
+        <p className="text-sm text-[#5B6478]">
+          New words are used from the next email on. UniPact adds the title, the details (such as the amount) and the button by itself.
+          Password, bank and other security emails can&apos;t be changed here.
+        </p>
+      )}
       {[...new Set(settings.map((s) => s.group))].map((group) => {
         const items = settings.filter((s) => s.group === group);
         const changed = items.filter((s) => form[s.key] !== asText(s));

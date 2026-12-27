@@ -2,7 +2,7 @@
 Transactional emails.
 
 Every email uses one branded layout (templates/emails/notification.html + .txt) so the wording lives
-here in plain Python. Emails are sent after the database transaction commits, and a failing mail
+here in plain Python; admins can change the everyday ones (catalog/email_text.py). Emails are sent after the database transaction commits, and a failing mail
 server never breaks the request that triggered it: the error is logged instead.
 """
 import logging
@@ -12,6 +12,8 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.template.loader import render_to_string
+
+from catalog import email_text, site_settings
 
 logger = logging.getLogger('unipact.email')
 
@@ -85,6 +87,10 @@ def send_email(to, subject, heading, lines=(), details=(), action_label=None, ac
         transaction.on_commit(deliver)
 
 
+def _words(campaign):
+    return {'project': campaign.title, 'client': campaign.company.company_name}
+
+
 def _students(campaign):
     return list(campaign.assigned_students.select_related('user'))
 
@@ -110,24 +116,22 @@ def welcome(user, verify_path=None):
     name = display_name(user)
     if role == 'COMPANY':
         intro = f'Thanks for joining UniPact, {name}.'
-        about = ('Posting a project is free, and a UniPact admin will propose a team of verified university students '
-                 'for you to confirm. Our team is also reviewing your company details.')
+        about = email_text.message('welcome_client')
         unlocks = 'post your first project'
         action = ('Post a project', '/campaign/new')
     elif role == 'CLUB':
         intro = f'Welcome to UniPact, {name}.'
-        about = "We're reviewing your club's details. In the meantime you can browse open quests from companies."
+        about = ["We're reviewing your club's details. In the meantime you can browse open quests from companies."]
         unlocks = 'finish setting up your account'
         action = ('Browse quests', '/quests')
     else:
         intro = f'Welcome to UniPact, {name}.'
-        about = ("A UniPact admin will verify your student status shortly. Once you're verified you become eligible "
-                 'to be matched to paid client projects. Keeping your skills and bio up to date helps us match you well.')
+        about = email_text.message('welcome_student')
         unlocks = 'accept project offers'
         action = ('Complete your profile', '/settings')
 
     if not verify_path:
-        send_email(user.email, 'Welcome to UniPact', 'Your account is ready', [intro, about],
+        send_email(user.email, 'Welcome to UniPact', 'Your account is ready', [intro, *about],
                    action_label=action[0], action_path=action[1])
         return
 
@@ -137,7 +141,7 @@ def welcome(user, verify_path=None):
     send_email(
         user.email, 'Confirm your email to get started', 'Confirm your email',
         [f'{intro} Please confirm your email address so you can {unlocks}.',
-         about,
+         *about,
          f'The button works once and expires in {days} days.'],
         action_label='Confirm your email', action_path=verify_path,
         note='If you did not create a UniPact account, you can ignore this email.',
@@ -159,16 +163,14 @@ def verification_result(user, approved):
     name = display_name(user)
     if approved:
         send_email(
-            user.email, 'Your account is verified', 'You\'re verified',
-            [f'Good news, {name}: your UniPact account has been verified.',
-             'You now have full access to the marketplace.'],
+            user.email, email_text.subject('verified', name=name), 'You\'re verified',
+            email_text.message('verified', name=name),
             action_label='Open your dashboard', action_path='/login',
         )
     else:
         send_email(
-            user.email, 'We couldn\'t verify your account', 'Verification unsuccessful',
-            [f'Hi {name}, we weren\'t able to verify your account with the details provided.',
-             'You can upload a clearer document from My account and we\'ll review it again.'],
+            user.email, email_text.subject('not_verified', name=name), 'Verification unsuccessful',
+            email_text.message('not_verified', name=name),
             action_label='Update your details', action_path='/settings',
         )
 
@@ -188,19 +190,17 @@ def account_invitation(user, invite_path, raise_errors=False):
     """An admin created this account: the owner picks their own password from the link."""
     days = max(1, settings.ACCOUNT_INVITE_TIMEOUT // 86400)
     if user.role == 'ADMIN':
-        about = ('You have been added to the UniPact team, with access to the admin hub, including the '
-                 'Outreach page for WhatsApp messages. Admin passwords need at least 12 characters.')
+        about = ['You have been added to the UniPact team, with access to the admin hub, including the '
+                 'Outreach page for WhatsApp messages. Admin passwords need at least 12 characters.']
     elif user.role == 'COMPANY':
-        about = ('Post projects for free, and UniPact proposes a team of verified university students for each one. '
-                 'Your payment is held in escrow and released only as you approve the work.')
+        about = email_text.message('invite_client')
     else:
-        about = ('UniPact matches verified university students to paid client projects in their field. You see each '
-                 "offer's brief and pay before you accept it.")
+        about = email_text.message('invite_student')
     send_email(
         user.email, 'Your UniPact account is ready', 'Set up your UniPact account',
         [f'Hi {display_name(user)}, the UniPact team has created an account for you with this email address '
          f'({user.email}).',
-         about,
+         *about,
          f'Choose a password to start using it. The link works once and expires in {days} days.'],
         action_label='Set your password', action_path=invite_path, raise_errors=raise_errors,
         note="If you weren't expecting this, you can ignore this email: the account can't be used until a password "
@@ -261,10 +261,10 @@ def unipact_bank_changed(changed_by, before, after):
 
 def match_offered(campaign, students):
     """Step 1: the admin's pick goes to the students first."""
+    words = _words(campaign)
     send_email(
-        [s.user.email for s in students], f'Project offer: "{campaign.title}"', 'You\'ve been offered a client project',
-        ['A UniPact admin picked you for a client project. Review the brief and accept or decline it from your dashboard.',
-         'The client is only asked to confirm once the team has accepted.'],
+        [s.user.email for s in students], email_text.subject('offer', **words), 'You\'ve been offered a client project',
+        email_text.message('offer', **words),
         details=[
             ('Project', campaign.title), ('Client', campaign.company.company_name),
             ('Team pay', f'RM {campaign.student_pool()}'),
@@ -280,10 +280,10 @@ def match_ready(campaign):
     students = _students(campaign)
     if not students:
         return
+    words = _words(campaign)
     send_email(
-        campaign.company.user.email, f'Your team for "{campaign.title}" is ready', 'Your student team is ready',
-        ['A UniPact admin picked verified students for your project and they have accepted. '
-         'Review their profiles and confirm the match to start the project.'],
+        campaign.company.user.email, email_text.subject('team_ready', **words), 'Your student team is ready',
+        email_text.message('team_ready', **words),
         details=[('Project', campaign.title), ('Team', ', '.join(s.full_name for s in students)), ('Note from admin', campaign.match_notes)],
         action_label='Review the match', action_path=f'/manage-campaign/{campaign.id}',
     )
@@ -307,19 +307,19 @@ def match_declined(offer):
 
 
 def match_withdrawn(campaign, students):
+    words = _words(campaign)
     send_email(
-        [s.user.email for s in students], f'Update on "{campaign.title}"', 'A project offer was withdrawn',
-        [f'The UniPact team changed the student team for "{campaign.title}", so this offer is no longer open for you.',
-         'Nothing is needed from you. We\'ll be in touch when another project fits your skills.'],
+        [s.user.email for s in students], email_text.subject('offer_withdrawn', **words), 'A project offer was withdrawn',
+        email_text.message('offer_withdrawn', **words),
         action_label='Open your dashboard', action_path='/student/dashboard',
     )
 
 
 def match_confirmed(campaign):
+    words = _words(campaign)
     send_email(
-        [s.user.email for s in _students(campaign)], f'"{campaign.title}" has started', 'Your project has started',
-        [f'{campaign.company.company_name} confirmed the match. You can now see the client\'s files, '
-         'invite teammates and submit your work from your workspace.'],
+        [s.user.email for s in _students(campaign)], email_text.subject('started', **words), 'Your project has started',
+        email_text.message('started', **words),
         details=[('Project', campaign.title), ('Deadline', campaign.deadline.strftime('%d %b %Y') if campaign.deadline else 'Flexible')],
         action_label='Open your workspace', action_path='/student/dashboard',
     )
@@ -357,9 +357,10 @@ def team_invitation_answered(invitation, accepted):
 
 
 def work_submitted(campaign, submitter_name, title):
+    words = {**_words(campaign), 'student': submitter_name}
     send_email(
-        campaign.company.user.email, f'New work submitted for "{campaign.title}"', 'New work is ready for review',
-        [f'{submitter_name} submitted work on your project.'],
+        campaign.company.user.email, email_text.subject('work_submitted', **words), 'New work is ready for review',
+        email_text.message('work_submitted', **words),
         details=[('Project', campaign.title), ('Submission', title)],
         action_label='Review the work', action_path=f'/manage-campaign/{campaign.id}',
     )
@@ -367,12 +368,13 @@ def work_submitted(campaign, submitter_name, title):
 
 def project_message(campaign, recipient, sender_name, body, path, attachment_name=''):
     """Someone wrote in a project's conversation while this person wasn't looking at it. Sent at most once
-    per PROJECT_MESSAGE_EMAIL_INTERVAL_MINUTES per person per project (campaigns/messaging.py decides)."""
+    per reminder_chat_minutes (a setting) per person per project (campaigns/messaging.py decides)."""
     text = ' '.join(body.split())
     excerpt = text if len(text) <= 300 else f'{text[:297].rstrip()}…'
     attached = f'Attached file: {attachment_name}' if attachment_name else ''
-    minutes = settings.PROJECT_MESSAGE_EMAIL_INTERVAL_MINUTES
-    at_most = 'one of these emails an hour' if minutes == 60 else f'one of these emails every {minutes} minutes'
+    minutes = site_settings.get('reminder_chat_minutes')
+    every = 'an hour' if minutes == 60 else f'every {minutes // 60} hours' if minutes % 60 == 0 else f'every {minutes} minutes'
+    at_most = f'one of these emails {every}'
     send_email(
         recipient.email, f'New message on "{campaign.title}"', 'You have a new message',
         [line for line in (f'{sender_name} wrote in the conversation for "{campaign.title}":', excerpt and f'“{excerpt}”', attached) if line],
@@ -434,10 +436,10 @@ def payouts_due(payouts, due_dates):
 
 
 def project_completed(campaign, rating=None):
+    words = _words(campaign)
     send_email(
-        [s.user.email for s in _students(campaign)], f'"{campaign.title}" is complete', 'Project completed',
-        [f'{campaign.company.company_name} approved the work and closed the project. Well done!',
-         'The project now appears on your public portfolio. Next, add your part to your Verified Impact Ledger on the project\'s page.'],
+        [s.user.email for s in _students(campaign)], email_text.subject('completed', **words), 'Project completed',
+        email_text.message('completed', **words),
         details=[('Project', campaign.title), ('Client rating', f'{rating} out of 5' if rating else None)],
         action_label='Open the project', action_path=f'/student/projects/{campaign.id}',
     )
@@ -533,11 +535,10 @@ def project_fee_due(campaign, outstanding):
 def quotation_sent(quotation, pdf):
     """The client's quotation, with the PDF attached and a link to accept it."""
     campaign = quotation.campaign
+    words = {**_words(campaign), 'number': quotation.number}
     send_email(
-        campaign.company.user.email, f'Quotation {quotation.number} for "{campaign.title}"', 'Your quotation from UniPact',
-        [f'Thanks for meeting us about "{campaign.title}". Here is our quotation.',
-         'Accept it on your project page; you can add your purchase order (PO) number there. Once it is accepted, '
-         'we pick your student team.'],
+        campaign.company.user.email, email_text.subject('quotation', **words), 'Your quotation from UniPact',
+        email_text.message('quotation', **words),
         details=[('Quotation', quotation.number), ('Total', f'RM {quotation.total}'),
                  ('Payment', quotation.get_payment_terms_display()), ('Valid until', quotation.valid_until.strftime('%d %b %Y'))],
         action_label='Review the quotation', action_path=f'/manage-campaign/{campaign.id}',
@@ -565,12 +566,10 @@ def quotation_answered(quotation):
 
 def project_invoice(invoice, pdf):
     """The client chose bank transfer: their invoice, with UniPact's bank details and the PDF attached."""
+    words = {'project': invoice.project_title, 'client': invoice.bill_to_name, 'number': invoice.number}
     send_email(
-        invoice.bill_to_email, f'Invoice {invoice.number} for "{invoice.project_title}"', 'Your invoice',
-        [f'Thanks for confirming your student team for "{invoice.project_title}". Here is the invoice for the '
-         'project fee; the PDF is attached for your records.',
-         'Pay by bank transfer to the account below and quote the invoice number as your reference. '
-         "Your project starts as soon as we record the payment, and we'll email you a receipt."],
+        invoice.bill_to_email, email_text.subject('invoice', **words), 'Your invoice',
+        email_text.message('invoice', **words),
         details=[
             ('Invoice', invoice.number),
             ('Amount due', f'RM {invoice.amount}'),
@@ -680,13 +679,12 @@ def document_issued(document, pdf, filename, message=''):
 def payout_released(payout):
     student = payout.student
     masked_account = f"****{payout.bank_account_number[-4:]}" if len(payout.bank_account_number) >= 4 else payout.bank_account_number
+    words = {'name': student.full_name, 'project': payout.campaign.title, 'amount': f'RM {payout.amount}'}
     send_email(
         student.user.email,
-        f'Payout disbursed: RM {payout.amount}',
+        email_text.subject('payout', **words),
         'Project payout disbursed',
-        [
-            f'Hi {student.full_name}, your project payout of RM {payout.amount} has been disbursed via Malaysian bank transfer.'
-        ],
+        email_text.message('payout', **words),
         details=[
             ('Project', payout.campaign.title),
             ('Amount', f'RM {payout.amount}'),

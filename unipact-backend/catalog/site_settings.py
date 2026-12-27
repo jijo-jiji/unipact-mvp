@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from rest_framework.exceptions import ValidationError
 
+from .email_text import EMAILS
 from .website_text import WEBSITE
 
 UNIVERSITIES = [
@@ -141,6 +142,7 @@ SETTINGS = {
         'hint': 'The sign-up form offers Year 1 up to this. Raise it to 6 if you accept, for example, medical students.',
     },
     **WEBSITE,
+    **EMAILS,
 }
 
 
@@ -187,11 +189,12 @@ def clean_milestones(value, fail):
     return cleaned
 
 
-def check_tokens(text, fail):
-    for token in TOKENS:
+def check_tokens(text, fail, tokens=TOKENS):
+    for token in tokens:
         text = text.replace(token, '')
     if '{' in text or '}' in text:
-        fail('Only {rounds} and {chat} can be written in curly brackets.')
+        named = ' and '.join(token for token in tokens if token != '{Rounds}')
+        fail(f'Only {named} can be written in curly brackets.' if named else 'Take out the curly brackets { }.')
 
 
 def clean_faq(value, fail):
@@ -258,6 +261,8 @@ def clean(key, value):
             fail(f"Use at most {spec['max_lines']} lines.")
         if spec.get('area') == 'website':
             check_tokens(text, fail)
+        if 'tokens' in spec:
+            check_tokens(text, fail, ['{%s}' % word for word in spec['tokens']])
         if spec['type'] == 'email':
             try:
                 validate_email(text)

@@ -1140,6 +1140,7 @@ const AdminDashboard = () => {
           {activeTab === 'documents' && <AdminDocumentsPanel />}
           {activeTab === 'packages' && <AdminPackagesPanel />}
           {activeTab === 'website' && <AdminSettingsPanel key="website" area="website" />}
+          {activeTab === 'emails' && <AdminSettingsPanel key="emails" area="emails" />}
           {activeTab === 'settings' && <AdminSettingsPanel key="settings" />}
           {activeTab === 'outreach' && <AdminOutreachPanel onSummary={setOutreachSummary} />}
 
