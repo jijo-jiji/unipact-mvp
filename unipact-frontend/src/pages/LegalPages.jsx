@@ -144,7 +144,7 @@ export const PrivacyPolicyPage = () => {
         <>
           <p>Under the PDPA you can:</p>
           <ul>
-            <li>Access the personal data we hold about you and correct anything inaccurate. You can update most profile details yourself in <Link to="/settings">Account settings</Link>.</li>
+            <li>Access the personal data we hold about you and correct anything inaccurate. You can update most profile details yourself in <Link to="/settings">My account</Link>.</li>
             <li>Withdraw consent or ask us to close your account and delete your data.</li>
             <li>Ask us to stop using your data for a particular purpose.</li>
           </ul>

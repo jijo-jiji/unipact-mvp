@@ -88,6 +88,26 @@ def clean_milestones(terms, milestones):
     return cleaned
 
 
+def package_revisions(campaign):
+    """The rounds of revisions the project's packages include, or the usual number for anything else."""
+    rounds = [line['revisions'] for line in campaign.package_lines if line.get('revisions') is not None and not line.get('is_addon')]
+    return max(rounds) if rounds else site_settings.get('free_revisions')
+
+
+def revision_rounds(campaign):
+    """What each milestone gets: the number the client's accepted quotation was sent with, if there is one."""
+    accepted = campaign.quotations.filter(status=Quotation.Status.ACCEPTED, revisions__isnull=False).order_by('-responded_at').first()
+    return accepted.revisions if accepted else package_revisions(campaign)
+
+
+def with_rounds(terms, rounds):
+    return [term.replace('{revisions}', f"{rounds} round{'' if rounds == 1 else 's'}") for term in terms]
+
+
+def todays_terms(rounds):
+    return with_rounds(site_settings.get('quotation_terms'), rounds)
+
+
 def send(quotation):
     """Number the quotation, replace any earlier one still open, and email it to the client."""
     from unipact_backend import notifications
@@ -100,7 +120,8 @@ def send(quotation):
         quotation.sent_at = timezone.now()
         if not quotation.number:
             quotation.number = next_number(QUOTATIONS_AND_INVOICES)
-        quotation.terms, quotation.issuer = '\n'.join(site_settings.get('quotation_terms')), issuer.current()
+        quotation.revisions = package_revisions(quotation.campaign)
+        quotation.terms, quotation.issuer = '\n'.join(todays_terms(quotation.revisions)), issuer.current()
         quotation.save()
     notifications.quotation_sent(quotation, render_quotation_pdf(quotation))
     return quotation
@@ -137,9 +158,7 @@ def accept(quotation, user, accepted_name, po_number='', po_document=None):
         if quotation.talent_pay is not None:
             campaign.talent_pay, campaign.platform_fee_percent = quotation.talent_pay, None
         campaign.save(update_fields=['budget', 'payment_structure', 'talent_pay', 'platform_fee_percent'])
-        # The rounds of revisions the packages include; 2 for anything else (Client Service Agreement 4.1)
-        rounds = [line['revisions'] for line in campaign.package_lines if line.get('revisions') is not None and not line.get('is_addon')]
-        max_revisions = max(rounds) if rounds else 2
+        max_revisions = revision_rounds(campaign)
 
         # The quotation's milestones become the plan; a one-payment quotation keeps a plan an admin set
         # up, or gets a single "Delivery" milestone
@@ -193,8 +212,8 @@ def payment_schedule(quotation):
 def terms_of(quotation):
     """The terms it was sent with. A draft shows today's; one sent before they were kept had the original ones."""
     if quotation.status == Quotation.Status.DRAFT:
-        return site_settings.get('quotation_terms')
-    return pdf.lines_of(quotation.terms) or site_settings.QUOTATION_TERMS
+        return todays_terms(package_revisions(quotation.campaign))
+    return pdf.lines_of(quotation.terms) or with_rounds(site_settings.QUOTATION_TERMS, 2)
 
 
 def render_quotation_pdf(quotation):

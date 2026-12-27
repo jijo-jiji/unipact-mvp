@@ -6,7 +6,7 @@ import { Code2, Video, Plus, Trash2, ArrowLeft, Upload, CheckCircle2, Loader2, A
 import api from '../api/client';
 import WorkspaceNav from '../components/WorkspaceNav';
 import PackagePicker from '../components/PackagePicker';
-import { getErrorMessage } from '../utils/format';
+import { formatMoney, getErrorMessage } from '../utils/format';
 import { hasMainPackage, isOnRequest, packagePayload, useOptions } from '../utils/catalog';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -62,7 +62,7 @@ const CreateCampaign = () => {
   const [assetFile, setAssetFile] = useState(null);
 
   // Ready-made packages with a price, or 'custom' for anything else (the full brief below)
-  const { platforms, software_types: softwareTypes } = useOptions();
+  const { platforms, software_types: softwareTypes, min_budget: minBudget } = useOptions();
   const [packages, setPackages] = useState(null); // null while loading
   const [mode, setMode] = useState('package');
   const [order, setOrder] = useState({ selected: {}, answers: {} });
@@ -110,7 +110,7 @@ const CreateCampaign = () => {
     if (isDev && skills.length === 0) return setError('List at least one required skill.');
     if (!isDev && !campaignObjective.trim()) return setError('Please describe the campaign objective.');
     if (requirements.length === 0) return setError('Add at least one deliverable so students know what to hand in.');
-    if (!isVolunteer && Number(budget) < 100) return setError('The minimum project budget is RM 100.');
+    if (!isVolunteer && Number(budget) < minBudget) return setError(`The minimum project budget is ${formatMoney(minBudget)}.`);
 
     return post({
       title: title.trim(),
@@ -323,9 +323,9 @@ const CreateCampaign = () => {
                 <label className="field-label" htmlFor="budget">Budget</label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#5B6478]">RM</span>
-                  <input id="budget" type="number" required min={100} step="50" value={budget} onChange={(e) => setBudget(e.target.value)} className="input pl-11" />
+                  <input id="budget" type="number" required min={minBudget} step="any" value={budget} onChange={(e) => setBudget(e.target.value)} className="input pl-11" />
                 </div>
-                <p className="field-hint">Minimum RM 100. This is the total you pay; UniPact&apos;s service is included.</p>
+                <p className="field-hint">Minimum {formatMoney(minBudget)}. This is the total you pay; UniPact&apos;s service is included.</p>
               </div>
               )}
               <div>

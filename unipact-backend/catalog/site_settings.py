@@ -4,6 +4,7 @@ SiteSetting exists only once someone has changed it.
 To add one: add an entry to SETTINGS (the admin page builds its form from this list) and read it with get().
 Secrets, keys and anything a wrong value could lock people out with stay in the server's environment.
 """
+import re
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -21,15 +22,17 @@ UNIVERSITIES = [
 QUOTATION_TERMS = [
     'This quotation is valid until the date above. Prices are in Malaysian Ringgit (RM).',
     'Work on each milestone starts once its payment is received (FPX, DuitNow QR, card or bank transfer).',
-    'Each deliverable includes 2 rounds of minor revisions unless stated otherwise above. Changes in scope are quoted separately through a Change Request.',
+    'Each deliverable includes {revisions} of minor revisions unless stated otherwise above. Changes in scope are quoted separately through a Change Request.',
     'The client accepts or requests a revision within 5 working days of delivery; no reply in that time counts as acceptance.',
     'Rights in the deliverables pass to the client once each milestone is paid in full. Software includes 30 days of free bug '
     'fixes after acceptance.',
     'This quotation is governed by the UniPact Client Service Agreement.',
 ]
 
+MILESTONES_HINT = 'Filled in when you write a quotation paid by milestone, and you can still change them there. Write each one like “Design: 40%”.'
+
 # `django` names the server setting that is the default. type: percent, whole (number), text, lines (a text box),
-# email, phone, account (bank account number) or list (one per line). `public` ones are sent to the sign-up and project forms.
+# email, phone, account (bank account number), list (one per line) or milestones (a list of "Title: 40%"). `public` ones are sent to the sign-up and project forms.
 SETTINGS = {
     'markup_percent': {
         'group': 'Pricing', 'label': 'UniPact’s percentage on top of the talent rate', 'type': 'percent', 'default': '40',
@@ -66,12 +69,36 @@ SETTINGS = {
     },
     'quotation_terms': {
         'group': 'Quotations and invoices', 'label': 'Quotation terms', 'type': 'list', 'max_length': 400, 'default': QUOTATION_TERMS,
-        'hint': 'Printed on quotations sent from now on. The 5 working days and 2 rounds of revisions are also in the Client Service '
-                'Agreement, so change them only together with your lawyer.',
+        'hint': 'Printed on quotations sent from now on. {revisions} becomes the number set under Project rules, such as “2 rounds”. The 5 working '
+                'days are also in the Client Service Agreement, so change them only together with your lawyer.',
     },
     'invoice_due_days': {
         'group': 'Quotations and invoices', 'label': 'How many days a client has to pay an invoice', 'type': 'whole',
         'django': 'INVOICE_DUE_DAYS', 'min': 0, 'max': 90, 'hint': 'Applies to new invoices. 0 means payable straight away.',
+    },
+    'free_revisions': {
+        'group': 'Project rules', 'label': 'Free rounds of revisions', 'type': 'whole', 'unit': 'rounds', 'public': True,
+        'default': 2, 'min': 2, 'max': 10,
+        'hint': 'For quotations sent and milestone plans made from now on. A package with its own number keeps it. Your client agreement '
+                'promises 2, so it can’t be lower. The talent agreement asks for up to 2, so check with your lawyer before raising it.',
+    },
+    'chat_days': {
+        'group': 'Project rules', 'label': 'How long a project’s chat stays open after it is completed', 'type': 'whole', 'unit': 'days',
+        'public': True, 'django': 'PROJECT_CHAT_DAYS_AFTER_COMPLETION', 'min': 1, 'max': 365,
+        'hint': 'Changes every project straight away, also completed ones. After this the chat can still be read, but not written in.',
+    },
+    'min_budget': {
+        'group': 'Project rules', 'label': 'Smallest budget for a custom project', 'type': 'whole', 'unit': 'RM', 'public': True,
+        'default': 100, 'min': 1, 'max': 100000,
+        'hint': 'For clients who choose “Something else”. Packages, volunteer projects and projects an admin posts have no minimum.',
+    },
+    'milestones_marketing': {
+        'group': 'Project rules', 'label': 'Usual milestones, digital marketing', 'type': 'milestones',
+        'default': ['First draft: 40%', 'Final delivery: 60%'], 'hint': MILESTONES_HINT,
+    },
+    'milestones_software': {
+        'group': 'Project rules', 'label': 'Usual milestones, software', 'type': 'milestones',
+        'default': ['Design: 40%', 'Build and launch: 60%'], 'hint': MILESTONES_HINT,
     },
     'skills': {
         'group': 'Lists', 'label': 'Talent skills', 'type': 'list', 'public': True,
@@ -117,12 +144,33 @@ def markup_percent():
     return Decimal(str(get('markup_percent')))
 
 
+def clean_milestones(value, fail):
+    lines = [' '.join(str(line).split()) for line in (value.splitlines() if isinstance(value, str) else value if isinstance(value, list) else [])]
+    cleaned, total = [], Decimal('0')
+    for line in filter(None, lines):
+        match = re.fullmatch(r'(.*?\S)\s*[:\-–]?\s+(\d{1,3}(?:\.\d{1,2})?)\s*%?', line)
+        if not match or not Decimal(match[2]):
+            fail(f'Write “{line[:40]}” with its share, like “Design: 40%”.')
+        title, share = match[1].rstrip(' :-–'), Decimal(match[2])
+        if not title or len(title) > 200:
+            fail('Every milestone needs a short name.')
+        cleaned.append(f"{title}: {share.normalize():f}%")
+        total += share
+    if len(cleaned) < 2:
+        fail('Write at least two milestones, one per line.')
+    if total != 100:
+        fail(f'These add up to {total.normalize():f}%. They must add up to 100%.')
+    return cleaned
+
+
 def clean(key, value):
     spec = SETTINGS[key]
 
     def fail(message):
         raise ValidationError({key: [message]})
 
+    if spec['type'] == 'milestones':
+        return clean_milestones(value, fail)
     if spec['type'] == 'list':
         if isinstance(value, str):
             value = value.splitlines()

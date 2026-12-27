@@ -1067,10 +1067,10 @@ class AdminVerifyEntityView(views.APIView):
             try:
                 profile = CompanyProfile.objects.get(id=entity_id)
                 if action == 'approve' and profile.org_type == CompanyProfile.OrgType.NGO and not profile.ssm_document:
-                    return Response({"error": "This NGO hasn't uploaded its ROS registration certificate yet. Ask them to add it under Account settings, then verify."},
+                    return Response({"error": "This NGO hasn't uploaded its ROS registration certificate yet. Ask them to add it in My account, then verify."},
                                     status=status.HTTP_400_BAD_REQUEST)
                 if action == 'approve' and profile.org_type == CompanyProfile.OrgType.CLUB and not profile.ssm_document:
-                    return Response({"error": "This student club hasn't uploaded its signed project proposal yet (signed by its advisor and deputy dean). Ask them to add it under Account settings, then verify."},
+                    return Response({"error": "This student club hasn't uploaded its signed project proposal yet (signed by its advisor and deputy dean). Ask them to add it in My account, then verify."},
                                     status=status.HTTP_400_BAD_REQUEST)
                 if action == 'approve':
                     profile.verification_status = CompanyProfile.VerificationStatus.VERIFIED
@@ -1495,7 +1495,7 @@ class ResendUniversityEmailView(views.APIView):
     def post(self, request):
         profile = getattr(request.user, 'student_profile', None) if request.user.role == User.Role.STUDENT else None
         if not profile or not profile.university_email:
-            return Response({"error": "Add your university email in Account settings first."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "Add your university email in My account first."}, status=status.HTTP_400_BAD_REQUEST)
         if profile.university_email_verified_at:
             return Response({"message": "Your university email is already confirmed."})
         notifications.university_email_verification(profile)

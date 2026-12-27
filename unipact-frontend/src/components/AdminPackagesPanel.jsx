@@ -110,7 +110,7 @@ const PackageForm = ({ pkg, groups, siteMarkup, onClose, onSaved }) => {
             {field('talent_rate', percent ? 'Percentage (%)' : 'Talent rate (RM)', money)}
             {field('talent_rate_max', percent ? 'Up to (%, optional)' : 'Up to (RM, optional)', money, 'Only if the price is a range.')}
             {!percent && field('client_price', 'Fixed client price (RM, optional)', money, 'Fill this to set what the client pays yourself.')}
-            {!percent && field('markup_percent', 'UniPact’s percentage (optional)', { ...money, placeholder: `${siteMarkup} (from Settings)` }, 'Only if this package differs from Settings.')}
+            {!percent && field('markup_percent', 'UniPact’s percentage (optional)', { ...money, placeholder: `${siteMarkup} (from Company settings)` }, 'Only if this package differs from Settings.')}
           </div>
           <p className="text-sm font-semibold text-[#0B1E63]" aria-live="polite">{preview(form, siteMarkup)}</p>
         </fieldset>
@@ -120,9 +120,9 @@ const PackageForm = ({ pkg, groups, siteMarkup, onClose, onSaved }) => {
           {field('included', 'What’s included (one per line)', { as: 'textarea', rows: 5 })}
           {field('questions', 'Questions to ask on the form (one per line)', { as: 'textarea', rows: 5, placeholder: 'Event date\nVenue address' })}
           {field('client_needs', 'What we need from the client to start', { as: 'textarea', rows: 3, placeholder: 'Event tentative' }, 'One per line. Goes on the quotation.')}
-          {field('excluded', 'Not included', { as: 'textarea', rows: 3 }, 'One per line. Leave empty for the usual lines in Settings.')}
+          {field('excluded', 'Not included', { as: 'textarea', rows: 3 }, 'One per line. Leave empty for the usual lines in Company settings.')}
           {field('delivery', 'Delivery', { maxLength: 255, placeholder: 'Ready within 2 working days after the event ends.' })}
-          {field('revisions', 'Rounds of revisions', { type: 'number', min: 0, max: 20, step: 1 }, 'Leave empty for the usual 2.')}
+          {field('revisions', 'Rounds of revisions', { type: 'number', min: 0, max: 20, step: 1 }, 'Leave empty for the usual number in Company settings.')}
         </div>
         {field('skills', 'Skills the talent needs', { list: 'pkg-skills', placeholder: 'Photography, Video Editing' }, `Separate with commas. Your list: ${skills.join(', ')}`)}
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">

@@ -64,8 +64,8 @@ export const ADMIN_SECTIONS = [
     description: 'What UniPact sells, and what the client pays and the talent gets for each.',
   },
   {
-    slug: 'settings', tab: 'settings', label: 'Settings', icon: Settings, group: 'Setup',
-    description: 'UniPact’s percentage, quotation defaults and the lists used on the forms.',
+    slug: 'settings', tab: 'settings', label: 'Company settings', icon: Settings, group: 'Setup',
+    description: 'UniPact’s percentage, company and bank details, project rules, and the lists on the forms.',
   },
 ];
 

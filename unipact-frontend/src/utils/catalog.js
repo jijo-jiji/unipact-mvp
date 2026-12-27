@@ -11,6 +11,9 @@ const FALLBACK = {
   platforms: ['TikTok', 'Instagram Reels', 'YouTube Shorts', 'LinkedIn', 'Xiaohongshu'],
   software_types: ['Landing Page / Website', 'ERP', 'HRMS', 'CRM', 'Other Automation Tool'],
   skills: [],
+  free_revisions: 2,
+  chat_days: 30,
+  min_budget: 100,
 };
 
 let loaded = null;
@@ -30,6 +33,19 @@ export const useOptions = () => {
   }, []);
   return options;
 };
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+// Puts today's project rules into the home page's wording: {rounds} -> "two rounds", {chat} -> "30 days"
+export const withRules = (text, { free_revisions: rounds, chat_days: days }) => {
+  const said = `${NUMBER_WORDS[rounds] || rounds} rounds`;
+  return text.replace('{rounds}', said).replace('{Rounds}', said[0].toUpperCase() + said.slice(1)).replace('{chat}', `${days} ${days === 1 ? 'day' : 'days'}`);
+};
+
+// "Design: 40%" lines from the admin settings, as a quotation's milestones
+export const parseMilestones = (list) => list.map((line) => {
+  const at = line.lastIndexOf(':');
+  return { title: line.slice(0, at).trim(), percentage: line.slice(at + 1).replace('%', '').trim() };
+});
 
 const UNIT_SUFFIX = { JOB: '', HOUR: ' / hour', MONTH: ' / month' };
 const UNIT_NAME = { JOB: 'Quantity', HOUR: 'Hours', MONTH: 'Months' };

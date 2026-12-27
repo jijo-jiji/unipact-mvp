@@ -5,7 +5,8 @@ import { useToast } from '../context/ToastContext';
 import { forgetOptions } from '../utils/catalog';
 import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
 
-const asText = (setting) => (setting.type === 'list' ? setting.value.join('\n') : String(setting.value));
+const LISTS = ['list', 'milestones'];
+const asText = (setting) => (LISTS.includes(setting.type) ? setting.value.join('\n') : String(setting.value));
 const NUMBERS = ['percent', 'whole'];
 const INPUT = { email: { type: 'email' }, phone: { type: 'tel' }, account: { inputMode: 'numeric', autoComplete: 'off' } };
 const drafts = (settings) => Object.fromEntries(settings.map((s) => [s.key, asText(s)]));
@@ -72,13 +73,14 @@ const AdminSettingsPanel = () => {
                 const isDefault = form[s.key] === asText({ ...s, value: s.default });
                 return (
                   <div key={s.key}>
-                    <label className="field-label" htmlFor={props.id}>{s.label}{s.type === 'list' && <span className="font-normal text-[#5B6478]"> (one per line)</span>}</label>
-                    {s.type === 'list' || s.type === 'lines' ? <textarea {...props} rows={s.type === 'list' ? 7 : 3} className="input" /> : !NUMBERS.includes(s.type) ? (
+                    <label className="field-label" htmlFor={props.id}>{s.label}{LISTS.includes(s.type) && <span className="font-normal text-[#5B6478]"> (one per line)</span>}</label>
+                    {LISTS.includes(s.type) || s.type === 'lines' ? <textarea {...props} rows={s.type === 'list' ? 7 : 3} className="input" /> : !NUMBERS.includes(s.type) ? (
                       <input {...props} {...INPUT[s.type]} className="input" />
                     ) : (
                       <div className="flex items-center gap-2">
+                        {s.unit === 'RM' && <span className="text-sm font-semibold text-[#5B6478]">RM</span>}
                         <input {...props} type="number" min={s.min} max={s.max} step={s.type === 'whole' ? 1 : 0.01} className="input w-32" />
-                        <span className="text-sm text-[#5B6478]">{s.type === 'percent' ? '%' : 'days'}</span>
+                        <span className="text-sm text-[#5B6478]">{s.type === 'percent' ? '%' : s.unit === 'RM' ? '' : s.unit || 'days'}</span>
                       </div>
                     )}
                     {errors[s.key] && <p className="text-xs text-red-700 mt-1" role="alert">{errors[s.key]}</p>}

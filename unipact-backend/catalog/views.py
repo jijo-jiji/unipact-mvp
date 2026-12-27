@@ -43,7 +43,7 @@ class SettingsView(APIView):
     def get(self, request):
         rows = {row.key: row for row in SiteSetting.objects.select_related('updated_by')}
         return Response([{
-            'key': key, **{k: spec.get(k) for k in ('group', 'label', 'type', 'hint', 'min', 'max', 'bank')}, 'default': site_settings.default(key),
+            'key': key, **{k: spec.get(k) for k in ('group', 'label', 'type', 'hint', 'min', 'max', 'bank', 'unit')}, 'default': site_settings.default(key),
             'value': rows[key].value if key in rows else site_settings.default(key),
             'updated_at': rows[key].updated_at if key in rows else None,
             'updated_by': rows[key].updated_by.email if key in rows and rows[key].updated_by else None,

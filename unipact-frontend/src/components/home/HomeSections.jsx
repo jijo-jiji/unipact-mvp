@@ -4,6 +4,7 @@ import { ArrowRight, Briefcase, Check, GraduationCap, LayoutDashboard, Plus, Shi
 import ScreenFrame from './ScreenFrame';
 import AudienceSwitch from './AudienceSwitch';
 import { CLIENT_PROTECTIONS, ESCROW_STEPS, FAQ, STUDENT_PAY, WORKSPACE } from './content';
+import { useOptions, withRules } from '../../utils/catalog';
 import { MARKETING_SITE } from '../../utils/contacts';
 
 const SectionHead = ({ title, children }) => (
@@ -33,7 +34,9 @@ export const WorkspaceSection = () => (
   </section>
 );
 
-export const PaymentsSection = () => (
+export const PaymentsSection = () => {
+  const options = useOptions();
+  return (
   <section id="payments" className="scroll-mt-[128px] py-16 sm:py-24">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
       <SectionHead title="Money waits until the work is approved">
@@ -60,7 +63,7 @@ export const PaymentsSection = () => (
           icon={ShieldCheck}
           audience="For clients"
           title="What protects you"
-          points={CLIENT_PROTECTIONS}
+          points={CLIENT_PROTECTIONS.map((p) => ({ ...p, title: withRules(p.title, options) }))}
           link={{ to: '/agreements/client', label: 'Read the Client Service Agreement' }}
           dark
         />
@@ -74,7 +77,8 @@ export const PaymentsSection = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 // One side's promises: a coloured header, four scannable points, and the agreement they come from
 const PointsCard = ({ icon, audience, title, points, link, dark = false }) => (
@@ -118,7 +122,9 @@ const halves = (items) => {
 
 // The questions for one side at a time, with the same switch as the tour (and sharing its choice),
 // as cards that open in place.
-export const HomeFaq = ({ audience, onAudience }) => (
+export const HomeFaq = ({ audience, onAudience }) => {
+  const options = useOptions();
+  return (
   <section id="faq" className="scroll-mt-[128px] py-16 sm:py-24 bg-white border-y border-[rgba(10,23,72,0.08)]">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 sm:mb-10">
@@ -144,7 +150,7 @@ export const HomeFaq = ({ audience, onAudience }) => (
                     <Plus size={16} />
                   </span>
                 </summary>
-                <p className="px-5 pb-5 -mt-1 text-[#5B6478] leading-relaxed">{a}</p>
+                <p className="px-5 pb-5 -mt-1 text-[#5B6478] leading-relaxed">{withRules(a, options)}</p>
               </details>
             ))}
           </div>
@@ -152,7 +158,8 @@ export const HomeFaq = ({ audience, onAudience }) => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 // One way in for each kind of reader: what they get, and the account that gets it
 const PathCard = ({ icon, audience, title, text, cta, aside, light = false }) => (

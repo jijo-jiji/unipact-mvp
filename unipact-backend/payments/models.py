@@ -201,6 +201,7 @@ class Quotation(models.Model):
     delivery = models.TextField(blank=True)
     # Fixed when it is sent: the terms, and UniPact's address and contact details (payments/issuer.py)
     terms = models.TextField(blank=True)
+    revisions = models.PositiveSmallIntegerField(null=True, blank=True)  # rounds included, fixed when it is sent
     issuer = models.JSONField(default=dict, blank=True)
 
     # For admins only: the talent rate for each line, in the same order, and what they are paid in all.

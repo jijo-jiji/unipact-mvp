@@ -5,18 +5,18 @@ import { useToast } from '../context/ToastContext';
 import StatusBadge from './StatusBadge';
 import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
 import { downloadQuotation } from '../utils/invoices';
-import { moneyRange } from '../utils/catalog';
+import { moneyRange, parseMilestones } from '../utils/catalog';
 
 const STATUS_LABELS = { DRAFT: 'Draft', SENT: 'Sent', ACCEPTED: 'Accepted', CHANGES_REQUESTED: 'Changes asked', SUPERSEDED: 'Replaced' };
 const daysFromNow = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const emptyLine = () => ({ description: '', details: '', quantity: '1', unit_price: '', talent_rate: '' });
 // `usual` holds the admin settings a new quotation starts from
-const emptyForm = (usual) => ({
+const emptyForm = (usual, type) => ({
   lines: [emptyLine()],
   discount: '',
   payment_terms: 'SINGLE',
-  milestones: [{ title: 'Design', percentage: '40' }, { title: 'Build and launch', percentage: '60' }],
+  milestones: parseMilestones(usual[type === 'SOFTWARE_DEVELOPMENT' ? 'milestones_software' : 'milestones_marketing']),
   valid_until: daysFromNow(usual.quotation_valid_days),
   included: '',
   excluded: usual.quotation_excluded.join('\n'),
@@ -27,8 +27,8 @@ const emptyForm = (usual) => ({
 });
 
 // A revision starts from the quotation it replaces, so only what changed needs typing
-const formFrom = (q, usual) => ({
-  ...emptyForm(usual),
+const formFrom = (q, usual, type) => ({
+  ...emptyForm(usual, type),
   lines: q.line_items.map((l, i) => ({ ...emptyLine(), ...l, talent_rate: q.talent_rates?.[i] ?? '' })),
   // A draft is edited in place, so it keeps its own date
   ...(q.status === 'DRAFT' ? { valid_until: q.valid_until } : {}),
@@ -46,7 +46,8 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
   const [quotations, setQuotations] = useState([]);
   const [form, setForm] = useState(null); // null = not writing one
   const [editingId, setEditingId] = useState(null); // the draft being edited, if any
-  const [usual, setUsual] = useState({ markup_percent: '40', quotation_valid_days: 30, quotation_excluded: [] });
+  const [usual, setUsual] = useState({ markup_percent: '40', quotation_valid_days: 30, quotation_excluded: [],
+    milestones_software: ['Design: 40%', 'Build and launch: 60%'], milestones_marketing: ['First draft: 40%', 'Final delivery: 60%'] });
   const [busy, setBusy] = useState(null);
 
   const load = useCallback(async () => {
@@ -128,7 +129,7 @@ const AdminQuotationPanel = ({ campaign, onQuotationsLoaded }) => {
       <div className="flex flex-wrap justify-between items-center gap-2">
         <h3 className="font-semibold flex items-center gap-2"><FileText size={15} className="text-[#00AEEF]" /> Quotation</h3>
         {!form && !accepted && (
-          <button type="button" onClick={() => { setEditingId(open?.status === 'DRAFT' ? open.id : null); setForm(open ? formFrom(open, usual) : emptyForm(usual)); }} className="btn-secondary btn-sm">
+          <button type="button" onClick={() => { setEditingId(open?.status === 'DRAFT' ? open.id : null); setForm(open ? formFrom(open, usual, campaign.type) : emptyForm(usual, campaign.type)); }} className="btn-secondary btn-sm">
             {open?.status === 'DRAFT' ? <><Pencil size={13} /> Check and edit the draft</> : <><Plus size={13} /> {open ? 'Write a revision' : 'New quotation'}</>}
           </button>
         )}

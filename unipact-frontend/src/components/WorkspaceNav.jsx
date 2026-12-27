@@ -105,7 +105,7 @@ const WorkspaceNav = ({ wide = false }) => {
         <div className="hidden lg:flex items-center justify-self-end gap-3">
           <NavLink
             to="/settings"
-            title="Account settings"
+            title="My account"
             className={({ isActive }) =>
               `flex items-center gap-2.5 min-w-0 pl-1 pr-3 py-1 rounded-full transition-colors ${isActive ? 'bg-white shadow-sm' : 'hover:bg-white'}`
             }
@@ -113,7 +113,7 @@ const WorkspaceNav = ({ wide = false }) => {
             {renderAvatar()}
             <div className="leading-tight min-w-0">
               <div className="text-sm font-semibold text-[#0A1748] truncate max-w-[160px]">{displayName}</div>
-              <div className="text-xs text-[#5B6478] inline-flex items-center gap-1"><Settings size={11} /> {roleLabel} · Settings</div>
+              <div className="text-xs text-[#5B6478] inline-flex items-center gap-1"><Settings size={11} /> {roleLabel} · My account</div>
             </div>
           </NavLink>
           <span className="w-px h-8 bg-[rgba(10,23,72,0.12)]" aria-hidden="true" />
@@ -144,7 +144,7 @@ const WorkspaceNav = ({ wide = false }) => {
               </div>
             </div>
             <ul className="divide-y divide-[rgba(10,23,72,0.06)] mb-4">
-              {[...links, { to: '/settings', label: 'Account settings' }].map((l) => (
+              {[...links, { to: '/settings', label: 'My account' }].map((l) => (
                 <li key={l.to}>
                   <NavLink
                     to={l.to}

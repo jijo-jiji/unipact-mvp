@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { TOUR } from './content';
+import { useOptions, withRules } from '../../utils/catalog';
 import ScreenFrame from './ScreenFrame';
 import AudienceSwitch from './AudienceSwitch';
 import { VideoPreview } from './HowToVideo';
@@ -11,6 +12,7 @@ import { VideoPreview } from './HowToVideo';
 // the list, which opens the full one.
 const HowItWorks = ({ audience, step, onAudience, onStep, onWatch, videoOpen, signedIn }) => {
   const tour = TOUR[audience];
+  const options = useOptions();
 
   return (
     <section id="how-it-works" className="scroll-mt-[128px] py-16 sm:py-24">
@@ -52,7 +54,7 @@ const HowItWorks = ({ audience, step, onAudience, onStep, onWatch, videoOpen, si
                       <span className={`font-heading font-bold text-lg ${open ? 'text-[#0A1748]' : 'text-[#5B6478]'}`}>{s.title}</span>
                     </button>
                     <div id={`tour-step-${i}`} hidden={!open} className="pl-16 pr-2 pb-5 -mt-1">
-                      <p className="text-[#5B6478] leading-relaxed">{s.text}</p>
+                      <p className="text-[#5B6478] leading-relaxed">{withRules(s.text, options)}</p>
                       <div className="lg:hidden mt-5 -ml-12 sm:ml-0">
                         <ScreenFrame src={s.image} alt={s.alt} />
                       </div>

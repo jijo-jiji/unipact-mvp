@@ -5,7 +5,7 @@ agreements have talent and clients communicate through UniPact, so it is not a p
 can read it and reply, and the page says so.
 
 It opens when the project starts (the client has confirmed the team and paid), stays open for
-PROJECT_CHAT_DAYS_AFTER_COMPLETION days after completion, and is read-only after that.
+the number of days in the admin settings after completion, and is read-only after that.
 
 A new message emails the client and the team, but sparingly: not the person who wrote it, not someone
 who has the conversation open, and not anyone already emailed about this project within
@@ -23,6 +23,7 @@ from rest_framework.response import Response
 from rest_framework.reverse import reverse
 from rest_framework.views import APIView
 
+from catalog import site_settings
 from unipact_backend import notifications
 from unipact_backend.throttling import ProjectMessageThrottle
 from unipact_backend.validators import validate_message_attachment
@@ -51,7 +52,7 @@ def closes_at(campaign):
     """When a completed project's conversation stops taking new messages. None while it is running."""
     if campaign.status != Campaign.Status.COMPLETED or not campaign.completed_at:
         return None
-    return campaign.completed_at + timedelta(days=settings.PROJECT_CHAT_DAYS_AFTER_COMPLETION)
+    return campaign.completed_at + timedelta(days=site_settings.get('chat_days'))
 
 
 def conversation_state(campaign, now=None):

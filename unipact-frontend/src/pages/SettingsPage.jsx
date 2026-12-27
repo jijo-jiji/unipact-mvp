@@ -150,7 +150,7 @@ const SkillsInput = ({ value, onChange }) => {
 };
 
 const SettingsPage = () => {
-  usePageTitle('Account settings');
+  usePageTitle('My account');
   const { universities } = useOptions();
   const { user, updateAccount, changePassword } = useAuth();
   const { showToast } = useToast();
@@ -294,12 +294,12 @@ const SettingsPage = () => {
       <main className="max-w-[1160px] mx-auto px-4 sm:px-8 py-8">
         <div className="mb-8">
           <p className="eyebrow mb-1"><span className="eyebrow-dot" /> Account</p>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">Settings</h1>
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">My account</h1>
           <p className="text-sm text-[#5B6478] mt-1">Manage your profile, verification and password.</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-8 items-start">
-          <nav aria-label="Settings sections" className="lg:sticky lg:top-28 flex lg:flex-col gap-1 overflow-x-auto overflow-y-hidden -mx-1 px-1">
+          <nav aria-label="My account sections" className="lg:sticky lg:top-28 flex lg:flex-col gap-1 overflow-x-auto overflow-y-hidden -mx-1 px-1">
             {sections.map((s) => (
               <a key={s.id} href={`#${s.id}`} className="inline-flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-[#5B6478] hover:text-[#0A1748] hover:bg-white whitespace-nowrap">
                 {s.icon} {s.label}

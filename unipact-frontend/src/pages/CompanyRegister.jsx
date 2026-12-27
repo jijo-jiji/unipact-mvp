@@ -90,10 +90,10 @@ const CompanyRegister = () => {
               ))}
             </div>
             {orgType === 'NGO' && (
-              <p className="field-hint mt-2">After signing up, upload your ROS registration certificate in Account settings. We verify NGOs once it&apos;s in. NGOs can also post unpaid volunteer projects.</p>
+              <p className="field-hint mt-2">After signing up, upload your ROS registration certificate in My account. We verify NGOs once it&apos;s in. NGOs can also post unpaid volunteer projects.</p>
             )}
             {orgType === 'CLUB' && (
-              <p className="field-hint mt-2">For a university club or society hiring students. After signing up, upload your project proposal signed by your advisor and deputy dean in Account settings. We verify clubs once it&apos;s in.</p>
+              <p className="field-hint mt-2">For a university club or society hiring students. After signing up, upload your project proposal signed by your advisor and deputy dean in My account. We verify clubs once it&apos;s in.</p>
             )}
           </fieldset>
 

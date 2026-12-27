@@ -33,7 +33,7 @@ export const TOUR = {
       },
       {
         title: 'Approve each milestone',
-        text: 'Open what the team submitted, then approve it or ask for changes. Two rounds of revisions are included, and you have 5 working days to review.',
+        text: 'Open what the team submitted, then approve it or ask for changes. {Rounds} of revisions are included, and you have 5 working days to review.',
         image: '/home/client-5-review.webp',
         alt: 'Three milestones with their amounts: one approved, one submitted with Approve and release and Request revision buttons, and one still to come.',
       },
@@ -123,7 +123,7 @@ export const ESCROW_STEPS = [
 
 // Each point is a short title the eye can scan, then the detail
 export const CLIENT_PROTECTIONS = [
-  { title: 'Two rounds of revisions', text: 'Included on every milestone, at no extra cost.' },
+  { title: '{Rounds} of revisions', text: 'Included on every milestone, at no extra cost.' },
   { title: 'A refund if it misses the brief', text: 'For a milestone that still misses it after the revisions.' },
   { title: 'A free replacement', text: 'If a student drops out, UniPact finds someone else.' },
   { title: 'The work is yours', text: 'All rights pass to you once a milestone is paid.' },
@@ -148,11 +148,11 @@ export const FAQ = {
     },
     {
       q: 'What if I’m not happy with a milestone?',
-      a: 'Ask for changes: every milestone includes two rounds of revisions. You have 5 working days to review each submission, after which it counts as approved. If a milestone still misses the brief after revisions, its payment is refunded.',
+      a: 'Ask for changes: every milestone includes {rounds} of revisions. You have 5 working days to review each submission, after which it counts as approved. If a milestone still misses the brief after revisions, its payment is refunded.',
     },
     {
       q: 'Can I message the students directly?',
-      a: 'Yes. Each project has one conversation shared by you, your team and UniPact. It opens when work starts and stays open for 30 days after the project is completed. Changes to scope, price or payment go through UniPact.',
+      a: 'Yes. Each project has one conversation shared by you, your team and UniPact. It opens when work starts and stays open for {chat} after the project is completed. Changes to scope, price or payment go through UniPact.',
     },
     {
       q: 'Who owns the finished work?',
@@ -182,7 +182,7 @@ export const FAQ = {
     },
     {
       q: 'When and how am I paid?',
-      a: 'By bank transfer, within 7 working days of the client approving each milestone. Add your bank details in Settings so payouts are not held up.',
+      a: 'By bank transfer, within 7 working days of the client approving each milestone. Add your bank details in My account so payouts are not held up.',
     },
     {
       q: 'Can I work with my friends?',

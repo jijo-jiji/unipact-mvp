@@ -168,7 +168,7 @@ def verification_result(user, approved):
         send_email(
             user.email, 'We couldn\'t verify your account', 'Verification unsuccessful',
             [f'Hi {name}, we weren\'t able to verify your account with the details provided.',
-             'You can upload a clearer document from your account settings and we\'ll review it again.'],
+             'You can upload a clearer document from My account and we\'ll review it again.'],
             action_label='Update your details', action_path='/settings',
         )
 
@@ -236,7 +236,7 @@ def bank_details_changed(user, student_profile):
         ],
         note='If this wasn\'t you, change your password immediately using "Forgot password?" on the sign-in page, '
              'restore your correct bank details, and contact us straight away.',
-        action_label='Review account settings', action_path='/settings',
+        action_label='Open My account', action_path='/settings',
     )
 
 
@@ -399,7 +399,7 @@ def milestone_approved(campaign, milestone, payouts, auto=False):
             student.user.email, f'Milestone accepted: "{milestone.title}"', 'Your milestone was accepted',
             [f'{campaign.company.company_name} accepted "{milestone.title}".' if not auto
              else f'"{milestone.title}" was accepted automatically because the client\'s review period ended.',
-             'Add your bank details in Settings so UniPact can pay you.' if needs_bank
+             'Add your bank details in My account so UniPact can pay you.' if needs_bank
              else f'UniPact will transfer your payout by {_local_date(due_at(payout))}.'],
             details=[('Project', campaign.title), ('Your payout', f'RM {payout.amount}')],
             action_label='Add bank details' if needs_bank else 'Open your workspace',

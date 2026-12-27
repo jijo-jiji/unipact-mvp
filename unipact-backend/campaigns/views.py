@@ -100,6 +100,9 @@ class CampaignListCreateView(generics.ListCreateAPIView):
         if company_profile.verification_status == CompanyProfile.VerificationStatus.HIGH_RISK:
              raise exceptions.PermissionDenied("Your account is under review (High Risk). You cannot post campaigns yet.")
 
+        if not self.package_fields and not serializer.validated_data.get('is_volunteer'):
+            check_minimum_budget(serializer.validated_data.get('budget'))
+
         # payment_structure/platform_fee_percent are an admin-only lever (see CampaignDetailView's PATCH
         # guard) - only companies ever reach this endpoint, so always force the safe defaults here
         # regardless of what a request tried to set, rather than trusting the posting company.
@@ -147,6 +150,15 @@ class CampaignListCreateView(generics.ListCreateAPIView):
         log_event(SystemLog.Category.MARKETPLACE, SystemLog.Level.INFO,
                   f"Admin {self.request.user.email} posted '{instance.title}' for {company.company_name}")
 
+def check_minimum_budget(budget):
+    """For a project a client writes themselves. Packages have their own prices, and admins may agree on any amount."""
+    from catalog import site_settings
+
+    minimum = site_settings.get('min_budget')
+    if budget is None or budget < minimum:
+        raise ValidationError({'budget': [f'The minimum project budget is RM {minimum:,}.']})
+
+
 class CampaignDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Campaign.objects.all()
     serializer_class = CampaignDetailSerializer
@@ -182,6 +194,9 @@ class CampaignDetailView(generics.RetrieveUpdateDestroyAPIView):
         if money_changed and campaign.is_match_finalized:
             raise exceptions.ValidationError({"error": "The budget and fee are locked once the match is finalized."})
         changes, new = {}, serializer.validated_data
+        if (money_changed and 'budget' in new and self.request.user.role == User.Role.COMPANY
+                and not campaign.package_lines and not new.get('is_volunteer', campaign.is_volunteer)):
+            check_minimum_budget(new['budget'])
         if new.get('talent_pay') is not None:
             changes['platform_fee_percent'] = None  # an exact amount replaces a percentage
         elif new.get('platform_fee_percent') is not None:
@@ -700,6 +715,8 @@ class MilestonePlanView(APIView):
 
         pool = campaign.student_pool()
         amounts = split_by_percent(pool, percentages)
+        from payments.quotations import revision_rounds
+        rounds = revision_rounds(campaign)
         with db_transaction.atomic():
             campaign.milestones.all().delete()
             for i, (m, pct, amount) in enumerate(zip(milestones_data, percentages, amounts), start=1):
@@ -711,7 +728,7 @@ class MilestonePlanView(APIView):
                     description=str(m.get('description') or '').strip(),
                     percentage=pct,
                     amount=amount,
-                    max_revisions=int(m.get('max_revisions') or 2),
+                    max_revisions=int(m.get('max_revisions') or rounds),
                 )
 
         from users.models import SystemLog

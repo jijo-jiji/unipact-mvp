@@ -63,7 +63,7 @@ const ProfileCompletionBanner = ({ profile }) => {
           ? <>Please add your {missing.join(', ')}. Admins use these to match you and reach you about projects.</>
           : <>Please confirm your university email ({profile.university_email}): open the link we sent to it.</>}
       </span>
-      <Link to="/settings" className="btn-secondary btn-sm self-start sm:self-auto shrink-0">Open Account settings</Link>
+      <Link to="/settings" className="btn-secondary btn-sm self-start sm:self-auto shrink-0">Open My account</Link>
     </div>
   );
 };
@@ -293,7 +293,7 @@ const StudentDashboard = () => {
                   <div>
                     <h4 className="font-heading font-bold text-sm text-amber-950">Add Malaysian Bank Details for Project Payouts</h4>
                     <p className="text-xs text-amber-800 mt-0.5">
-                      You haven&apos;t set up your payout account yet. Add your bank account number or DuitNow ID in Settings so UniPact can disburse your milestone earnings.
+                      You haven&apos;t set up your payout account yet. Add your bank account number or DuitNow ID in My account so UniPact can disburse your milestone earnings.
                     </p>
                   </div>
                 </div>
@@ -635,7 +635,7 @@ const ClubMemberHome = ({ membership }) => (
     </p>
     <div className="flex flex-wrap justify-center gap-3 mt-6">
       {membership && <Link to={`/club/profile/${membership.club_id}`} className="btn-primary"><Users size={15} /> View club roster</Link>}
-      <Link to="/settings" className="btn-secondary">Account settings</Link>
+      <Link to="/settings" className="btn-secondary">My account</Link>
     </div>
   </section>
 );

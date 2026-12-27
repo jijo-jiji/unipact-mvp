@@ -15,6 +15,7 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from catalog import site_settings
 from . import agreement_texts as texts
 from . import issuer, pdf, statements
 from .models import Invoice, IssuedDocument
@@ -413,6 +414,7 @@ def _prefill_proposal(company, campaign):
 
 
 def _prepare_proposal(data, company, campaign):
+    data['revisions'] = site_settings.get('free_revisions')  # kept, so the same proposal prints the same later
     return sum((Decimal(row['amount'] or 0) for row in data['investment']), ZERO)
 
 
@@ -427,7 +429,7 @@ def _render_proposal(number, data):
     why = [
         'Verified university talent, managed and quality-checked by UniPact. You deal with one accountable team.',
         'Milestone payments: funds are released only after you accept each deliverable.',
-        '2 rounds of minor revisions on every deliverable, and 30 days of free bug fixes on software.',
+        f"{data.get('revisions', 2)} rounds of minor revisions on every deliverable, and 30 days of free bug fixes on software.",
         'If a team member becomes unavailable, we replace them at no extra cost.', *pdf.lines_of(data['past_results'])]
     steps = ['Confirm this proposal or tell us what to change.', 'We send the quotation and Client Service Agreement for signing.',
              'Milestone 1 payment and kickoff meeting' + (f" on {pdf.long_date(data['kickoff'])}." if data['kickoff'] else '.')]
