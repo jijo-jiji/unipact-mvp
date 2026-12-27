@@ -1,5 +1,5 @@
 import {
-  Activity, Award, BookOpen, Briefcase, CreditCard, FileText, GraduationCap, HeartHandshake, Megaphone, MessageSquare,
+  Activity, Award, BookOpen, Briefcase, CreditCard, FileText, Globe, GraduationCap, HeartHandshake, Megaphone, MessageSquare,
   Package, Settings, Sparkles, Users,
 } from 'lucide-react';
 
@@ -62,6 +62,10 @@ export const ADMIN_SECTIONS = [
   {
     slug: 'packages', tab: 'packages', label: 'Packages and prices', icon: Package, group: 'Setup',
     description: 'What UniPact sells, and what the client pays and the talent gets for each.',
+  },
+  {
+    slug: 'website', tab: 'website', label: 'Website text', icon: Globe, group: 'Setup',
+    description: 'The words on the home page and the answers to common questions.',
   },
   {
     slug: 'settings', tab: 'settings', label: 'Company settings', icon: Settings, group: 'Setup',

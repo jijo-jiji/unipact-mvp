@@ -8,7 +8,7 @@ import PasswordField from '../components/PasswordField';
 import StatusBadge from '../components/StatusBadge';
 import { getErrorMessage } from '../utils/format';
 import { meetsPasswordRules } from '../utils/password';
-import { DOMAIN_OPTIONS, MALAYSIAN_BANKS, ORG_TYPES } from '../utils/constants';
+import { DOMAIN_OPTIONS, ORG_TYPES } from '../utils/constants';
 import { useOptions } from '../utils/catalog';
 import StudentContactFields from '../components/StudentContactFields';
 import api from '../api/client';
@@ -151,7 +151,7 @@ const SkillsInput = ({ value, onChange }) => {
 
 const SettingsPage = () => {
   usePageTitle('My account');
-  const { universities } = useOptions();
+  const { banks, universities } = useOptions();
   const { user, updateAccount, changePassword } = useAuth();
   const { showToast } = useToast();
 
@@ -489,7 +489,7 @@ const SettingsPage = () => {
                               className="input bg-white"
                             />
                             <datalist id="settings-bank-list">
-                              {MALAYSIAN_BANKS.map((b) => <option key={b} value={b} />)}
+                              {banks.map((b) => <option key={b} value={b} />)}
                             </datalist>
                           </div>
                           <div>

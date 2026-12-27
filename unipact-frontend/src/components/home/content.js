@@ -136,8 +136,16 @@ export const STUDENT_PAY = [
   { title: 'Teammates paid directly', text: 'Everyone receives their agreed share in their own account.' },
 ];
 
-export const FAQ = {
-  client: [
+// Admins can change everything below under Website text. These are the originals, shown until theirs has
+// loaded; the API keeps the same ones (catalog/website_text.py).
+export const HOME_TEXT = {
+  home_announcement: 'New: every project now has its own conversation with your team.',
+  home_headline: 'Your brief, matched.\nYour work, delivered.',
+  home_intro: 'Post a software or marketing project, get a team of verified university students within 48 hours, and follow every milestone in one place. Your fee waits in escrow until you approve the work.',
+  home_payments: 'One clear price, agreed before work starts. Posting is free, and UniPact’s service is included.',
+  home_closing_client: 'Post it for free. A verified student team is proposed within 48 hours, and you pay only as you approve the work.',
+  home_closing_student: 'Join for free, get matched to paid client projects in your field, and build a verified portfolio as you go.',
+  faq_client: [
     {
       q: 'How long until I have a team?',
       a: 'A UniPact admin proposes students within 48 hours of your brief going up. Each of them accepts the offer first, then you review the team and confirm it.',
@@ -163,7 +171,7 @@ export const FAQ = {
       a: 'Yes. Posting is free, and each project gets its own team, page, payments and conversation.',
     },
   ],
-  student: [
+  faq_student: [
     {
       q: 'Who can join?',
       a: 'Students at Malaysian universities, in software development, digital marketing or both. A UniPact admin checks your student status before you can be matched to a project.',

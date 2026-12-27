@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from catalog import site_settings
 from . import formats
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -217,9 +218,19 @@ class StudentContactChecks:
         return formats.linkedin_url(value)
 
     def validate_year_of_study(self, value):
-        if value is not None and not 1 <= value <= 5:
-            raise serializers.ValidationError('Choose your year of study (1 to 5).')
+        highest = site_settings.get('max_study_year')
+        if value is not None and not 1 <= value <= highest and value != self.kept('year_of_study'):
+            raise serializers.ValidationError(f'Choose your year of study (1 to {highest}).')
         return value
+
+    def validate_weekly_availability(self, value):
+        if value and value not in site_settings.get('weekly_hours') and value != self.kept('weekly_availability'):
+            raise serializers.ValidationError('Choose how many hours a week you can give.')
+        return value
+
+    def kept(self, field):
+        """What the account already has: admins may since have taken it off the list, and other changes must still save."""
+        return getattr(getattr(self, 'instance', None), field, None)
 
     def validate_current_semester(self, value):
         if value is not None and not 1 <= value <= 3:
@@ -246,7 +257,7 @@ class StudentRegistrationSerializer(StudentContactChecks, TermsConsentMixin, New
     university_email = serializers.EmailField()
     year_of_study = serializers.IntegerField()
     current_semester = serializers.IntegerField()
-    weekly_availability = serializers.ChoiceField(choices=StudentProfile.WeeklyAvailability.choices)
+    weekly_availability = serializers.CharField(max_length=10)
     linkedin_url = serializers.URLField(required=False, allow_blank=True)
     portfolio_url = serializers.URLField(required=False, allow_blank=True)
 
@@ -438,6 +449,7 @@ class PasswordChangeSerializer(serializers.Serializer):
 # ------------------------------------------------------------------
 
 class StudentSettingsSerializer(StudentContactChecks, serializers.ModelSerializer):
+    weekly_availability = serializers.CharField(max_length=10, required=False, allow_blank=True)
     skills = serializers.JSONField(required=False)
 
     class Meta:

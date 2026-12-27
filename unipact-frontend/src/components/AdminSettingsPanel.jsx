@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import api from '../api/client';
+import FaqEditor from './FaqEditor';
 import { useToast } from '../context/ToastContext';
 import { forgetOptions } from '../utils/catalog';
 import { formatDate, formatMoney, getErrorMessage } from '../utils/format';
 
 const LISTS = ['list', 'milestones'];
-const asText = (setting) => (LISTS.includes(setting.type) ? setting.value.join('\n') : String(setting.value));
+const asText = (setting) => (setting.type === 'faq' ? JSON.stringify(setting.value.map(({ q, a }) => ({ q, a }))) : LISTS.includes(setting.type) ? setting.value.join('\n') : String(setting.value));
 const NUMBERS = ['percent', 'whole'];
 const INPUT = { email: { type: 'email' }, phone: { type: 'tel' }, account: { inputMode: 'numeric', autoComplete: 'off' } };
 const drafts = (settings) => Object.fromEntries(settings.map((s) => [s.key, asText(s)]));
 
 // Settings admins can change without a developer. The API sends the list of them (catalog/site_settings.py),
 // so a setting added there appears here by itself.
-const AdminSettingsPanel = () => {
+const AdminSettingsPanel = ({ area = null }) => {
   const { showToast } = useToast();
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({});
@@ -24,13 +25,13 @@ const AdminSettingsPanel = () => {
   const load = useCallback(async () => {
     try {
       const res = await api.get('/catalog/settings/');
-      setSettings(res.data);
+      setSettings(res.data.filter((s) => s.area === area));
       setForm(drafts(res.data));
     } catch (err) {
       setSettings([]);
       showToast(getErrorMessage(err, 'Could not load the settings.'), 'error');
     }
-  }, [showToast]);
+  }, [area, showToast]);
   useEffect(() => { load(); }, [load]);
 
   if (!settings) return <div className="card p-10 text-center text-sm text-[#5B6478]"><Loader2 size={18} className="animate-spin inline mr-2 text-[#00AEEF]" /> Loading settings…</div>;
@@ -41,10 +42,10 @@ const AdminSettingsPanel = () => {
     setErrors({});
     try {
       const res = await api.patch('/catalog/settings/', {
-        ...Object.fromEntries(changed.map((s) => [s.key, form[s.key]])),
+        ...Object.fromEntries(changed.map((s) => [s.key, s.type === 'faq' ? JSON.parse(form[s.key]) : form[s.key]])),
         ...(changed.some((s) => s.bank) && { confirm_account_number: accountAgain }),
       });
-      setSettings(res.data);
+      setSettings(res.data.filter((s) => s.area === area));
       const saved = drafts(res.data);
       setForm((f) => ({ ...f, ...Object.fromEntries(changed.map((s) => [s.key, saved[s.key]])) }));
       forgetOptions();
@@ -61,6 +62,12 @@ const AdminSettingsPanel = () => {
 
   return (
     <div className="space-y-6">
+      {area === 'website' && (
+        <p className="text-sm text-[#5B6478]">
+          Saved words are on the website straight away.{' '}
+          <a href="/" target="_blank" rel="noreferrer" className="text-[#00729F] font-semibold underline">Open the home page</a>
+        </p>
+      )}
       {[...new Set(settings.map((s) => s.group))].map((group) => {
         const items = settings.filter((s) => s.group === group);
         const changed = items.filter((s) => form[s.key] !== asText(s));
@@ -74,7 +81,9 @@ const AdminSettingsPanel = () => {
                 return (
                   <div key={s.key}>
                     <label className="field-label" htmlFor={props.id}>{s.label}{LISTS.includes(s.type) && <span className="font-normal text-[#5B6478]"> (one per line)</span>}</label>
-                    {LISTS.includes(s.type) || s.type === 'lines' ? <textarea {...props} rows={s.type === 'list' ? 7 : 3} className="input" /> : !NUMBERS.includes(s.type) ? (
+                    {s.type === 'faq' ? (
+                      <FaqEditor id={props.id} value={JSON.parse(form[s.key])} onChange={(value) => setForm((f) => ({ ...f, [s.key]: JSON.stringify(value) }))} />
+                    ) : LISTS.includes(s.type) || s.type === 'lines' ? <textarea {...props} rows={s.type === 'list' ? 7 : s.max_length > 200 ? 5 : 3} className="input" /> : !NUMBERS.includes(s.type) ? (
                       <input {...props} {...INPUT[s.type]} className="input" />
                     ) : (
                       <div className="flex items-center gap-2">

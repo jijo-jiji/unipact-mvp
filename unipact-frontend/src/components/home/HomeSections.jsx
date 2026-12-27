@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Briefcase, Check, GraduationCap, LayoutDashboard, Plus, ShieldCheck, Wallet } from 'lucide-react';
 import ScreenFrame from './ScreenFrame';
 import AudienceSwitch from './AudienceSwitch';
-import { CLIENT_PROTECTIONS, ESCROW_STEPS, FAQ, STUDENT_PAY, WORKSPACE } from './content';
+import { CLIENT_PROTECTIONS, ESCROW_STEPS, STUDENT_PAY, WORKSPACE } from './content';
 import { useOptions, withRules } from '../../utils/catalog';
+import { useHomeText } from './useHomeText';
 import { MARKETING_SITE } from '../../utils/contacts';
 
 const SectionHead = ({ title, children }) => (
@@ -36,11 +37,12 @@ export const WorkspaceSection = () => (
 
 export const PaymentsSection = () => {
   const options = useOptions();
+  const homeText = useHomeText();
   return (
   <section id="payments" className="scroll-mt-[128px] py-16 sm:py-24">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
       <SectionHead title="Money waits until the work is approved">
-        One clear price, agreed before work starts. Posting is free, and UniPact&apos;s service is included.
+        {homeText.home_payments}
       </SectionHead>
 
       {/* A timeline on phones (numbers joined by a line), three panels side by side from tablet width */}
@@ -123,7 +125,7 @@ const halves = (items) => {
 // The questions for one side at a time, with the same switch as the tour (and sharing its choice),
 // as cards that open in place.
 export const HomeFaq = ({ audience, onAudience }) => {
-  const options = useOptions();
+  const homeText = useHomeText();
   return (
   <section id="faq" className="scroll-mt-[128px] py-16 sm:py-24 bg-white border-y border-[rgba(10,23,72,0.08)]">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8">
@@ -137,7 +139,7 @@ export const HomeFaq = ({ audience, onAudience }) => {
 
       {/* Two columns that stack on their own, so an open answer only pushes down the questions under it */}
       <div className="grid md:grid-cols-2 gap-3 items-start">
-        {halves(FAQ[audience]).map((column) => (
+        {halves(homeText[`faq_${audience}`]).map((column) => (
           <div key={column[0].q} className="flex flex-col gap-3">
             {column.map(({ q, a }) => (
               <details
@@ -150,7 +152,7 @@ export const HomeFaq = ({ audience, onAudience }) => {
                     <Plus size={16} />
                   </span>
                 </summary>
-                <p className="px-5 pb-5 -mt-1 text-[#5B6478] leading-relaxed">{withRules(a, options)}</p>
+                <p className="px-5 pb-5 -mt-1 text-[#5B6478] leading-relaxed">{a}</p>
               </details>
             ))}
           </div>
@@ -181,6 +183,7 @@ const PathCard = ({ icon, audience, title, text, cta, aside, light = false }) =>
 );
 
 export const ClosingCta = ({ dashboardPath }) => {
+  const homeText = useHomeText();
   if (dashboardPath) {
     return (
       <section className="py-16 sm:py-20 bg-[#0A1748] text-white">
@@ -210,7 +213,7 @@ export const ClosingCta = ({ dashboardPath }) => {
             icon={Briefcase}
             audience="For clients"
             title="Have a project in mind?"
-            text="Post it for free. A verified student team is proposed within 48 hours, and you pay only as you approve the work."
+            text={homeText.home_closing_client}
             cta={{ to: '/register/company', label: 'Post a project' }}
             aside={(
               <a href={`${MARKETING_SITE}/#contact`} className="font-semibold text-[#0B1E63] underline decoration-[#00AEEF] underline-offset-4 hover:text-[#00729F]">
@@ -222,7 +225,7 @@ export const ClosingCta = ({ dashboardPath }) => {
             icon={GraduationCap}
             audience="For students"
             title="Are you a university student?"
-            text="Join for free, get matched to paid client projects in your field, and build a verified portfolio as you go."
+            text={homeText.home_closing_student}
             cta={{ to: '/register/student', label: 'Create a student account' }}
             aside={(
               <Link to="/login" className="font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white">

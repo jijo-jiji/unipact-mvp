@@ -1,9 +1,14 @@
 import React from 'react';
-import { SEMESTER_OPTIONS, WEEKLY_AVAILABILITY_OPTIONS, YEAR_OF_STUDY_OPTIONS } from '../utils/constants';
+import { SEMESTER_OPTIONS } from '../utils/constants';
+import { useOptions } from '../utils/catalog';
 
 // WhatsApp, university email, study year and semester, weekly hours and links: asked at sign-up and
 // editable in Account settings. A portfolio link is required for the software track; any link works.
 const StudentContactFields = ({ values, onChange, domainFocus, idPrefix = 'sc', required = true }) => {
+  const { weekly_hours: listed, max_study_year: lastYear } = useOptions();
+  // What someone already chose stays a choice, even if an admin has since taken it off the list
+  const hours = !values.weekly_availability || listed.includes(values.weekly_availability) ? listed : [values.weekly_availability, ...listed];
+  const years = Array.from({ length: Math.max(lastYear, Number(values.year_of_study) || 0) }, (_, i) => i + 1);
   const set = (name) => (e) => onChange(name, e.target.value);
   const portfolioRequired = required && ['SOFTWARE_DEV', 'BOTH'].includes(domainFocus);
 
@@ -30,7 +35,7 @@ const StudentContactFields = ({ values, onChange, domainFocus, idPrefix = 'sc', 
           <label className="field-label" htmlFor={`${idPrefix}-year`}>Year of study</label>
           <select id={`${idPrefix}-year`} required={required} value={values.year_of_study ?? ''} onChange={set('year_of_study')} className="input">
             <option value="" disabled>Choose</option>
-            {YEAR_OF_STUDY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {years.map((n) => <option key={n} value={n}>Year {n}</option>)}
           </select>
         </div>
         <div>
@@ -44,7 +49,7 @@ const StudentContactFields = ({ values, onChange, domainFocus, idPrefix = 'sc', 
           <label className="field-label" htmlFor={`${idPrefix}-hours`}>Weekly availability</label>
           <select id={`${idPrefix}-hours`} required={required} value={values.weekly_availability} onChange={set('weekly_availability')} className="input">
             <option value="" disabled>Choose</option>
-            {WEEKLY_AVAILABILITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {hours.map((h) => <option key={h} value={h}>{h} hours a week</option>)}
           </select>
         </div>
       </div>

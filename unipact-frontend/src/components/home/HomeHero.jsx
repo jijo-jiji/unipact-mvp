@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, LayoutDashboard } from 'lucide-react';
 import { WatchButton } from './HowToVideo';
+import { useHomeText } from './useHomeText';
 
 // The hero picture's render (hero-render/README.md), sized to fill its column at every width without
 // running off the screen
@@ -32,18 +33,17 @@ const HeroVisual = () => (
   </div>
 );
 
-const HomeHero = ({ dashboardPath, onWatch }) => (
+const HomeHero = ({ dashboardPath, onWatch }) => {
+  const homeText = useHomeText();
+  return (
   <section id="overview" className="relative overflow-hidden scroll-mt-[76px]">
     <div className="max-w-[1160px] mx-auto px-4 sm:px-8 pt-10 pb-14 sm:pt-14 lg:pt-16 lg:pb-20 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-12 lg:gap-12 items-center">
       <div>
         <h1 className="font-heading font-bold tracking-[-0.03em] leading-[1.06] text-[clamp(2.5rem,4.3vw,3.6rem)] mb-6">
-          Your brief, matched.
-          <br />
-          Your work, delivered.
+          {homeText.home_headline.split('\n').map((line) => <span key={line} className="block">{line}</span>)}
         </h1>
         <p className="text-[#5B6478] text-lg leading-relaxed max-w-[34rem] mb-8">
-          Post a software or marketing project, get a team of verified university students within 48 hours, and follow
-          every milestone in one place. Your fee waits in escrow until you approve the work.
+          {homeText.home_intro}
         </p>
 
         {dashboardPath ? (
@@ -74,6 +74,7 @@ const HomeHero = ({ dashboardPath, onWatch }) => (
       <HeroVisual />
     </div>
   </section>
-);
+  );
+};
 
 export default HomeHero;

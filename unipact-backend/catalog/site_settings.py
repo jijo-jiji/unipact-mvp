@@ -12,6 +12,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from rest_framework.exceptions import ValidationError
 
+from .website_text import WEBSITE
+
 UNIVERSITIES = [
     'Universiti Malaya (UM)', 'Universiti Sains Malaysia (USM)', 'Universiti Kebangsaan Malaysia (UKM)',
     'Universiti Putra Malaysia (UPM)', 'Universiti Teknologi Malaysia (UTM)', "Taylor's University", 'Sunway University',
@@ -32,7 +34,8 @@ QUOTATION_TERMS = [
 MILESTONES_HINT = 'Filled in when you write a quotation paid by milestone, and you can still change them there. Write each one like “Design: 40%”.'
 
 # `django` names the server setting that is the default. type: percent, whole (number), text, lines (a text box),
-# email, phone, account (bank account number), list (one per line) or milestones (a list of "Title: 40%"). `public` ones are sent to the sign-up and project forms.
+# email, phone, account (bank account number), list (one per line), milestones (a list of
+# "Title: 40%") or faq (a list of {q, a}). `area` names the admin page that shows it, when it isn't Company settings. `public` ones are sent to the sign-up and project forms.
 SETTINGS = {
     'markup_percent': {
         'group': 'Pricing', 'label': 'UniPact’s percentage on top of the talent rate', 'type': 'percent', 'default': '40',
@@ -120,7 +123,28 @@ SETTINGS = {
         'group': 'Lists', 'label': 'Universities', 'type': 'list', 'public': True, 'default': UNIVERSITIES,
         'hint': 'Choices when students and clubs sign up. Accounts that already exist keep the name they have.',
     },
+    'banks': {
+        'group': 'Lists', 'label': 'Banks', 'type': 'list', 'public': True,
+        'default': ['Maybank (Malayan Banking Berhad)', 'CIMB Bank', 'Public Bank', 'RHB Bank',
+                    'Hong Leong Bank', 'AmBank', 'Bank Islam Malaysia', 'Alliance Bank',
+                    'Affin Bank', 'Bank Muamalat', 'Standard Chartered Bank', 'HSBC Bank Malaysia',
+                    'OCBC Bank Malaysia', 'UOB Malaysia (United Overseas Bank)', 'Other Bank'],
+        'hint': 'Suggested when talent fill in where to be paid. They can still type another bank.',
+    },
+    'weekly_hours': {
+        'group': 'Lists', 'label': 'Hours a week talent can choose', 'type': 'list', 'public': True, 'max_length': 10,
+        'default': ['1-5', '6-10', '11-15', '16+'],
+        'hint': 'Only the numbers, such as “6-10”: the form adds “hours a week”. Talent who chose one you remove keep it.',
+    },
+    'max_study_year': {
+        'group': 'Lists', 'label': 'Highest year of study', 'type': 'whole', 'unit': 'years', 'public': True, 'default': 5, 'min': 3, 'max': 8,
+        'hint': 'The sign-up form offers Year 1 up to this. Raise it to 6 if you accept, for example, medical students.',
+    },
+    **WEBSITE,
 }
+
+
+TOKENS = ('{rounds}', '{Rounds}', '{chat}')
 
 
 def stored():
@@ -163,12 +187,44 @@ def clean_milestones(value, fail):
     return cleaned
 
 
+def check_tokens(text, fail):
+    for token in TOKENS:
+        text = text.replace(token, '')
+    if '{' in text or '}' in text:
+        fail('Only {rounds} and {chat} can be written in curly brackets.')
+
+
+def clean_faq(value, fail):
+    if not isinstance(value, list):
+        fail('Send a list of questions and answers.')
+    cleaned = []
+    for item in value:
+        question, answer = (' '.join(str((item if isinstance(item, dict) else {}).get(part) or '').split()) for part in ('q', 'a'))
+        if not question and not answer:
+            continue
+        if not question or not answer:
+            fail(f'“{(question or answer)[:40]}” needs both a question and an answer.')
+        if len(question) > 150 or len(answer) > 800:
+            fail(f'“{question[:40]}” is too long. Use at most 150 letters for a question and 800 for an answer.')
+        if question.lower() in {done['q'].lower() for done in cleaned}:
+            fail(f'“{question[:40]}” is there twice.')
+        check_tokens(question + answer, fail)
+        cleaned.append({'q': question, 'a': answer})
+    if not cleaned:
+        fail('Keep at least one question.')
+    if len(cleaned) > 20:
+        fail('Use at most 20 questions.')
+    return cleaned
+
+
 def clean(key, value):
     spec = SETTINGS[key]
 
     def fail(message):
         raise ValidationError({key: [message]})
 
+    if spec['type'] == 'faq':
+        return clean_faq(value, fail)
     if spec['type'] == 'milestones':
         return clean_milestones(value, fail)
     if spec['type'] == 'list':
@@ -194,8 +250,14 @@ def clean(key, value):
         text = '\n'.join(line for line in (' '.join(raw.split()) for raw in value.splitlines()) if line)
         if not text:
             return '' if spec.get('optional') else fail('This can’t be empty.')
-        if len(text) > 255 or ('\n' in text and spec['type'] != 'lines'):
-            fail('This is too long.')
+        if len(text) > spec.get('max_length', 255):
+            fail(f"This is too long. Use at most {spec.get('max_length', 255)} letters.")
+        if '\n' in text and spec['type'] != 'lines':
+            fail('Write this on one line.')
+        if text.count('\n') >= spec.get('max_lines', 100):
+            fail(f"Use at most {spec['max_lines']} lines.")
+        if spec.get('area') == 'website':
+            check_tokens(text, fail)
         if spec['type'] == 'email':
             try:
                 validate_email(text)

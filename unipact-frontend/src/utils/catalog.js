@@ -1,7 +1,7 @@
 // UniPact's packages and the lists admins can change (Admin hub: Packages and prices, Settings).
 import { useEffect, useState } from 'react';
 import api from '../api/client';
-import { MALAYSIAN_UNIVERSITIES } from './constants';
+import { MALAYSIAN_BANKS, MALAYSIAN_UNIVERSITIES } from './constants';
 import { formatMoney } from './format';
 
 // Shown until the lists arrive, and if they can't be loaded, so a form is never left without choices.
@@ -14,6 +14,27 @@ const FALLBACK = {
   free_revisions: 2,
   chat_days: 30,
   min_budget: 100,
+  banks: MALAYSIAN_BANKS,
+  weekly_hours: ['1-5', '6-10', '11-15', '16+'],
+  max_study_year: 5,
+};
+
+// The last answer is remembered on this device, so a returning visitor sees today's wording at once
+// instead of the originals changing under their eyes. It is always asked for again.
+const REMEMBERED = 'unipact.options';
+const remembered = () => {
+  try {
+    return JSON.parse(window.localStorage.getItem(REMEMBERED)) || {};
+  } catch {
+    return {};
+  }
+};
+const remember = (options) => {
+  try {
+    window.localStorage.setItem(REMEMBERED, JSON.stringify(options));
+  } catch {
+    // Private windows can refuse storage; the originals show first instead
+  }
 };
 
 let loaded = null;
@@ -23,11 +44,11 @@ let request = null;
 export const forgetOptions = () => { loaded = null; request = null; };
 
 export const useOptions = () => {
-  const [options, setOptions] = useState(loaded || FALLBACK);
+  const [options, setOptions] = useState(() => loaded || { ...FALLBACK, ...remembered() });
   useEffect(() => {
     if (loaded) return undefined;
     let cancelled = false;
-    request = request || api.get('/catalog/options/').then((res) => { loaded = { ...FALLBACK, ...res.data }; return loaded; });
+    request = request || api.get('/catalog/options/').then((res) => { loaded = { ...FALLBACK, ...res.data }; remember(res.data); return loaded; });
     request.then((data) => { if (!cancelled) setOptions(data); }).catch(() => { request = null; });
     return () => { cancelled = true; };
   }, []);
@@ -38,7 +59,7 @@ const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 // Puts today's project rules into the home page's wording: {rounds} -> "two rounds", {chat} -> "30 days"
 export const withRules = (text, { free_revisions: rounds, chat_days: days }) => {
   const said = `${NUMBER_WORDS[rounds] || rounds} rounds`;
-  return text.replace('{rounds}', said).replace('{Rounds}', said[0].toUpperCase() + said.slice(1)).replace('{chat}', `${days} ${days === 1 ? 'day' : 'days'}`);
+  return text.replaceAll('{rounds}', said).replaceAll('{Rounds}', said[0].toUpperCase() + said.slice(1)).replaceAll('{chat}', `${days} ${days === 1 ? 'day' : 'days'}`);
 };
 
 // "Design: 40%" lines from the admin settings, as a quotation's milestones

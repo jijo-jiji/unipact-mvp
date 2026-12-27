@@ -44,18 +44,11 @@ export const MALAYSIAN_BANKS = [
 // and the API refuses the demo checkout there (MOCK_PAYMENTS_ENABLED).
 export const CARD_CHECKOUT_ENABLED = !import.meta.env.PROD;
 
-// Student sign-up: year and semester of study, and how many hours a week they can give
-export const YEAR_OF_STUDY_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `Year ${n}` }));
+// Student sign-up. The years and weekly hours are lists admins can change (utils/catalog.js).
 export const SEMESTER_OPTIONS = [
   { value: 1, label: 'Semester 1' },
   { value: 2, label: 'Semester 2' },
   { value: 3, label: 'Short semester' },
-];
-export const WEEKLY_AVAILABILITY_OPTIONS = [
-  { value: '1-5', label: '1-5 hours a week' },
-  { value: '6-10', label: '6-10 hours a week' },
-  { value: '11-15', label: '11-15 hours a week' },
-  { value: '16+', label: '16+ hours a week' },
 ];
 
 // Client sign-up: a company registered with SSM, an NGO registered with ROS (KDN), or a university student
